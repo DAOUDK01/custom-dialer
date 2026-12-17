@@ -1,0 +1,18 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Environment: keep secrets out of version control
+.env
+.env.*
+!.env.example
+
+# Generated Prisma client (regenerate with `npm run db:generate`)
+/src/generated/prisma
+
+# Agent skill symlinks created by `prisma init` (absolute paths, machine-specific)
+.claude/skills/prisma-*
+.windsurf/
+.agents/
+skills-lock.json

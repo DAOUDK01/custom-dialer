@@ -1,0 +1,167 @@
+// Prisma schema for the Business CRM & Dialer.
+// Every schema change must go through `npm run db:migrate` (prisma migrate dev).
+//
+// The connection URL is NOT set here: Prisma 7 reads it from prisma7.config.ts
+// (CLI) and the app passes it to the pg driver adapter at runtime.
+//
+// Conventions
+// - Multi-tenant: every business record carries companyId and every query is
+//   scoped by it. Child tables reference (id, companyId) of their parent with
+//   a composite foreign key, so the database itself refuses a row that points
+//   at another company's record.
+// - UUIDv7 primary keys (time-ordered: index-friendly, safe to expose).
+// - Timestamps are timestamptz, stored in UTC.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Tenancy ────────────────────────────────────────────────────────────────
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// A tenant. Suspending a company signs all of its users out on their next request.
+model Company {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  name      String        @db.VarChar(120)
+  /// URL-safe unique handle, e.g. "solid-monday".
+  slug      String        @unique @db.VarChar(60)
+  status    CompanyStatus @default(ACTIVE)
+  /// IANA timezone used for company-wide reporting days.
+  timezone  String        @default("America/New_York") @db.VarChar(64)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+
+  users     User[]
+  auditLogs AuditLog[]
+
+  @@map("companies")
+}
+
+// ─── Users & agents ─────────────────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  AGENT
+}
+
+enum AgentStatus {
+  AVAILABLE
+  ON_CALL
+  WRAP_UP
+  AWAY
+  OFFLINE
+}
+
+model User {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  companyId         String    @db.Uuid
+  /// Stored lower-cased; globally unique so sign-in needs only email + password.
+  email             String    @unique @db.VarChar(254)
+  /// scrypt hash from @nestjs/authentication PasswordHasher. Never selected outside the credentials path.
+  passwordHash      String
+  role              UserRole
+  firstName         String    @db.VarChar(80)
+  lastName          String    @db.VarChar(80)
+  /// E.164, optional (e.g. a mobile number for notifications later).
+  phone             String?   @db.VarChar(20)
+  isActive          Boolean   @default(true)
+  lastLoginAt       DateTime? @db.Timestamptz(3)
+  passwordChangedAt DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  agentProfile  AgentProfile?
+  refreshTokens RefreshToken[]
+
+  /// Target of composite foreign keys from tenant-owned child tables.
+  @@unique([id, companyId])
+  @@index([companyId, role, isActive])
+  @@map("users")
+}
+
+/// Calling-floor data for users with role AGENT (created with the user).
+model AgentProfile {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  userId             String      @unique @db.Uuid
+  companyId          String      @db.Uuid
+  status             AgentStatus @default(OFFLINE)
+  statusChangedAt    DateTime    @default(now()) @db.Timestamptz(3)
+  /// One active call per agent in the initial release.
+  maxConcurrentCalls Int         @default(1)
+  /// Optional cap on outbound calls per day; null = no cap.
+  dailyCallLimit     Int?
+  /// The agent's own timezone (agents work from Pakistan by default).
+  timezone           String      @default("Asia/Karachi") @db.VarChar(64)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([companyId, status])
+  @@map("agent_profiles")
+}
+
+// ─── Authentication state ───────────────────────────────────────────────────
+
+/// Rotating refresh tokens (RefreshTokenStore of @nestjs/authentication).
+/// `id` is the SHA-256 of the token: the token itself is never stored.
+model RefreshToken {
+  id              String    @id @db.VarChar(64)
+  familyId        String    @db.VarChar(64)
+  userId          String    @db.Uuid
+  createdAt       DateTime  @db.Timestamptz(3)
+  expiresAt       DateTime  @db.Timestamptz(3)
+  familyExpiresAt DateTime  @db.Timestamptz(3)
+  usedAt          DateTime? @db.Timestamptz(3)
+  /// Set on every token of a family when it is revoked (sign-out, reuse, deactivation).
+  revokedAt       DateTime? @db.Timestamptz(3)
+  claims          Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([familyExpiresAt])
+  @@map("refresh_tokens")
+}
+
+// ─── Audit ──────────────────────────────────────────────────────────────────
+
+/// Append-only record of security-relevant and administrative actions.
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @db.Uuid
+  /// Null for actions without a signed-in actor (e.g. a failed sign-in).
+  actorUserId String?  @db.Uuid
+  /// Dotted verb, e.g. "auth.login", "user.create", "user.deactivate".
+  action      String   @db.VarChar(64)
+  entityType  String?  @db.VarChar(40)
+  entityId    String?  @db.VarChar(64)
+  /// Non-sensitive details only: never passwords, tokens or secrets.
+  metadata    Json?
+  ipAddress   String?  @db.VarChar(64)
+  userAgent   String?  @db.VarChar(400)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt(sort: Desc)])
+  @@index([companyId, actorUserId])
+  @@index([companyId, entityType, entityId])
+  @@map("audit_logs")
+}

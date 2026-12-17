@@ -1,0 +1,23 @@
+# Dependencies & build output
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment files: secrets never go into git
+.env
+.env.*
+!.env.example
+
+# Generated code
+backend/src/generated/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/

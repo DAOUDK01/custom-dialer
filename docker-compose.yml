@@ -1,0 +1,52 @@
+# Local development infrastructure: PostgreSQL + Redis.
+# The apps themselves run on the host (npm run start:dev / npm run dev).
+#
+#   docker compose up -d        start
+#   docker compose ps           status (both should be "healthy")
+#   docker compose down         stop (data is kept in named volumes)
+#
+# Credentials below are for LOCAL DEVELOPMENT ONLY and match
+# backend/.env.example. Never reuse them in any deployed environment.
+
+name: business-dialer
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dialer
+      POSTGRES_PASSWORD: dialer_dev_password
+      POSTGRES_DB: business_dialer
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<major>/,
+      # so the volume mounts the parent directory.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dialer -d business_dialer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # AOF persistence so queued jobs survive a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
+  redis_data:
