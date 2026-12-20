@@ -17,12 +17,20 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { UserView } from "@/features/auth/types";
+import type { ManagerPermission, UserView } from "@/features/auth/types";
+import { useTeams } from "@/features/teams/api";
 import { ApiError } from "@/lib/api-client";
 import { useCreateUser, useUpdateUser, type CreateUserPayload } from "./api";
-import { TIMEZONES, createUserFormSchema, userFormSchema, type UserFormValues } from "./schemas";
+import {
+  DEFAULT_MANAGER_PERMISSIONS,
+  MANAGER_PERMISSIONS,
+  TIMEZONES,
+  createUserFormSchema,
+  userFormSchema,
+  type UserFormValues,
+} from "./schemas";
 
-const ROLE_ITEMS = { AGENT: "Agent", ADMIN: "Administrator" };
+const ROLE_ITEMS = { AGENT: "SDR (agent)", MANAGER: "Manager", ADMIN: "Administrator" };
 const TZ_ITEMS = Object.fromEntries(TIMEZONES.map((t) => [t.value, t.label]));
 
 function toValues(user?: UserView): UserFormValues {
@@ -33,6 +41,9 @@ function toValues(user?: UserView): UserFormValues {
     phone: user?.phone ?? "",
     role: user?.role ?? "AGENT",
     dailyCallLimit: user?.agentProfile?.dailyCallLimit?.toString() ?? "",
+    dailyCallTarget: user?.agentProfile?.dailyCallTarget?.toString() ?? "",
+    teamId: user?.teamId ?? "",
+    managerPermissions: user ? user.managerPermissions : [...DEFAULT_MANAGER_PERMISSIONS],
     timezone: user?.agentProfile?.timezone ?? "Asia/Karachi",
     password: "",
   };
@@ -61,6 +72,8 @@ export function UserFormDialog({
   const { register, handleSubmit, control, reset, setError, formState } = form;
   const { errors, isSubmitting } = formState;
   const role = useWatch({ control, name: "role" });
+  const teams = useTeams(open);
+  const teamItems = { "": "No team", ...Object.fromEntries((teams.data ?? []).map((t) => [t.id, t.name])) };
 
   useEffect(() => {
     if (open) reset(toValues(user));
@@ -69,7 +82,11 @@ export function UserFormDialog({
   const onSubmit = handleSubmit(async (v) => {
     const agent =
       v.role === "AGENT"
-        ? { dailyCallLimit: v.dailyCallLimit === "" ? null : Number(v.dailyCallLimit), timezone: v.timezone }
+        ? {
+            dailyCallLimit: v.dailyCallLimit === "" ? null : Number(v.dailyCallLimit),
+            dailyCallTarget: v.dailyCallTarget === "" ? null : Number(v.dailyCallTarget),
+            timezone: v.timezone,
+          }
         : undefined;
     const base = {
       firstName: v.firstName,
@@ -78,6 +95,8 @@ export function UserFormDialog({
       phone: v.phone === "" ? null : v.phone,
       role: v.role,
       agent,
+      teamId: v.role === "AGENT" ? v.teamId || null : undefined,
+      managerPermissions: v.role === "MANAGER" ? (v.managerPermissions as ManagerPermission[]) : undefined,
     };
 
     try {
@@ -161,7 +180,8 @@ export function UserFormDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="AGENT">Agent</SelectItem>
+                        <SelectItem value="AGENT">SDR (agent)</SelectItem>
+                        <SelectItem value="MANAGER">Manager</SelectItem>
                         <SelectItem value="ADMIN">Administrator</SelectItem>
                       </SelectContent>
                     </Select>
@@ -173,6 +193,32 @@ export function UserFormDialog({
 
             {role === "AGENT" && (
               <div className="grid gap-4 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200 sm:grid-cols-2">
+                <Field className="sm:col-span-2">
+                  <FieldLabel>Team</FieldLabel>
+                  <Controller
+                    control={control}
+                    name="teamId"
+                    render={({ field }) => (
+                      <Select items={teamItems} value={field.value} onValueChange={(v) => field.onChange(v ?? "")}>
+                        <SelectTrigger className="w-full" aria-label="Team">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(teamItems).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                </Field>
+                <Field data-invalid={!!errors.dailyCallTarget}>
+                  <FieldLabel htmlFor="dailyCallTarget">Daily call target</FieldLabel>
+                  <Input id="dailyCallTarget" inputMode="numeric" placeholder="No target" {...register("dailyCallTarget")} />
+                  <FieldError errors={[errors.dailyCallTarget]} />
+                </Field>
                 <Field data-invalid={!!errors.dailyCallLimit}>
                   <FieldLabel htmlFor="dailyCallLimit">Daily call limit</FieldLabel>
                   <Input id="dailyCallLimit" inputMode="numeric" placeholder="No limit" {...register("dailyCallLimit")} />
@@ -200,6 +246,38 @@ export function UserFormDialog({
                   />
                 </Field>
               </div>
+            )}
+
+            {role === "MANAGER" && (
+              <fieldset className="rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">
+                <legend className="px-1 text-sm font-medium">Manager permissions</legend>
+                <Controller
+                  control={control}
+                  name="managerPermissions"
+                  render={({ field }) => (
+                    <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                      {MANAGER_PERMISSIONS.map((p) => (
+                        <label key={p.value} className="flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-4 accent-indigo-600"
+                            checked={field.value.includes(p.value)}
+                            onChange={(e) =>
+                              field.onChange(
+                                e.target.checked ? [...field.value, p.value] : field.value.filter((x) => x !== p.value),
+                              )
+                            }
+                          />
+                          {p.label}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Managers always see their own teams&apos; leads, calls, tasks and performance.
+                </p>
+              </fieldset>
             )}
 
             {!editing && (

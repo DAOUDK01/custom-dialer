@@ -1,5 +1,16 @@
 /** Mirrors backend/src/users/user.view.ts */
-export type UserRole = "ADMIN" | "AGENT";
+export type UserRole = "ADMIN" | "MANAGER" | "AGENT";
+export type ManagerPermission =
+  | "IMPORT_LEADS"
+  | "ASSIGN_LEADS"
+  | "MANAGE_CAMPAIGNS"
+  | "MANAGE_SCRIPTS"
+  | "MANAGE_TASKS"
+  | "PURCHASE_NUMBERS"
+  | "ASSIGN_NUMBERS";
+
+/** How each role is named in the interface (AGENT is an SDR). */
+export const ROLE_LABELS: Record<UserRole, string> = { ADMIN: "Administrator", MANAGER: "Manager", AGENT: "SDR" };
 export type AgentStatus = "AVAILABLE" | "ON_CALL" | "WRAP_UP" | "AWAY" | "OFFLINE";
 
 export interface AgentProfile {
@@ -7,6 +18,7 @@ export interface AgentProfile {
   statusChangedAt: string;
   maxConcurrentCalls: number;
   dailyCallLimit: number | null;
+  dailyCallTarget: number | null;
   timezone: string;
 }
 
@@ -19,6 +31,9 @@ export interface UserView {
   lastName: string;
   phone: string | null;
   isActive: boolean;
+  teamId: string | null;
+  team: { id: string; name: string } | null;
+  managerPermissions: ManagerPermission[];
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;

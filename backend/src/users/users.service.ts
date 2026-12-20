@@ -13,7 +13,7 @@ import type { RequestMeta } from '../common/request-meta.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { userViewSelect, type UserView } from './user.view.js';
-import type { CreateUserInput, ListUsersQuery, UpdateUserInput } from './users.schemas.js';
+import { DEFAULT_MANAGER_PERMISSIONS, type CreateUserInput, type ListUsersQuery, type UpdateUserInput } from './users.schemas.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -64,6 +64,8 @@ export class UsersService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const teamId = input.role === 'AGENT' ? (input.teamId ?? null) : null;
+        if (teamId) await this.assertTeam(tx, actor.companyId, teamId);
         const user = await tx.user.create({
           data: {
             companyId: actor.companyId,
@@ -73,10 +75,14 @@ export class UsersService {
             firstName: input.firstName,
             lastName: input.lastName,
             phone: input.phone ?? null,
+            teamId,
+            managerPermissions:
+              input.role === 'MANAGER' ? (input.managerPermissions ?? [...DEFAULT_MANAGER_PERMISSIONS]) : [],
             ...(input.role === 'AGENT' && {
               agentProfile: {
                 create: {
                   dailyCallLimit: input.agent?.dailyCallLimit ?? null,
+                  dailyCallTarget: input.agent?.dailyCallTarget ?? null,
                   ...(input.agent?.timezone && { timezone: input.agent.timezone }),
                 },
               },
@@ -113,13 +119,25 @@ export class UsersService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const current = await this.findForWrite(tx, id, actor.companyId);
-        const demotingAdmin = current.role === 'ADMIN' && input.role === 'AGENT';
+        const demotingAdmin = current.role === 'ADMIN' && input.role !== undefined && input.role !== 'ADMIN';
         if (demotingAdmin && current.isActive) {
           await this.assertAnotherActiveAdmin(tx, actor.companyId, id);
         }
 
-        const becomesAgent = (input.role ?? current.role) === 'AGENT';
+        const nextRole = input.role ?? current.role;
+        const becomesAgent = nextRole === 'AGENT';
         const agent = input.agent;
+        // Only agents are team members, only managers lead teams and hold
+        // manager permissions: a role change clears what no longer applies.
+        if (input.teamId && becomesAgent) await this.assertTeam(tx, actor.companyId, input.teamId);
+        if (current.role === 'MANAGER' && nextRole !== 'MANAGER') {
+          await tx.team.updateMany({ where: { companyId: actor.companyId, managerId: id }, data: { managerId: null } });
+        }
+        const teamId = !becomesAgent ? null : input.teamId;
+        const managerPermissions =
+          nextRole !== 'MANAGER'
+            ? []
+            : (input.managerPermissions ?? (current.role !== 'MANAGER' ? [...DEFAULT_MANAGER_PERMISSIONS] : undefined));
         const user = await tx.user.update({
           where: { id },
           data: {
@@ -128,6 +146,8 @@ export class UsersService {
             lastName: input.lastName,
             phone: input.phone,
             role: input.role,
+            teamId,
+            managerPermissions,
             // Agents always have a profile; it is kept (not deleted) if the
             // user later becomes an admin, so call history stays attached.
             ...(becomesAgent && {
@@ -135,10 +155,12 @@ export class UsersService {
                 upsert: {
                   create: {
                     dailyCallLimit: agent?.dailyCallLimit ?? null,
+                    dailyCallTarget: agent?.dailyCallTarget ?? null,
                     ...(agent?.timezone && { timezone: agent.timezone }),
                   },
                   update: {
                     ...(agent?.dailyCallLimit !== undefined && { dailyCallLimit: agent.dailyCallLimit }),
+                    ...(agent?.dailyCallTarget !== undefined && { dailyCallTarget: agent.dailyCallTarget }),
                     ...(agent?.timezone && { timezone: agent.timezone }),
                   },
                 },
@@ -218,6 +240,11 @@ export class UsersService {
       );
     });
     await this.auth.revokeAllSessions(id);
+  }
+
+  private async assertTeam(tx: Tx, companyId: string, teamId: string) {
+    const team = await tx.team.findFirst({ where: { id: teamId, companyId }, select: { id: true } });
+    if (!team) throw new NotFoundException('Team not found');
   }
 
   /** Loads a user of the company, or 404. */

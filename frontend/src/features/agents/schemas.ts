@@ -16,8 +16,12 @@ export const userFormSchema = z.object({
   lastName: z.string().trim().min(1, "Required").max(80),
   email: z.string().trim().min(1, "Required").email("Enter a valid email"),
   phone: z.string().trim().max(32),
-  role: z.enum(["ADMIN", "AGENT"]),
+  role: z.enum(["ADMIN", "MANAGER", "AGENT"]),
   dailyCallLimit: optionalLimit,
+  dailyCallTarget: optionalLimit,
+  /** "" = no team. */
+  teamId: z.string(),
+  managerPermissions: z.array(z.string()),
   timezone: z.string().trim().max(64),
   /** Required when creating; not part of editing. */
   password: z.string(),
@@ -25,6 +29,17 @@ export const userFormSchema = z.object({
 export type UserFormValues = z.infer<typeof userFormSchema>;
 
 export const createUserFormSchema = userFormSchema.extend({ password: passwordSchema });
+
+export const MANAGER_PERMISSIONS = [
+  { value: "IMPORT_LEADS", label: "Upload lead sheets" },
+  { value: "ASSIGN_LEADS", label: "Assign leads to SDRs" },
+  { value: "MANAGE_CAMPAIGNS", label: "Manage campaigns, stages & lead fields" },
+  { value: "MANAGE_SCRIPTS", label: "Manage calling scripts" },
+  { value: "MANAGE_TASKS", label: "Assign tasks to their SDRs" },
+  { value: "ASSIGN_NUMBERS", label: "Assign phone numbers to SDRs" },
+  { value: "PURCHASE_NUMBERS", label: "Buy phone numbers (costs money)" },
+] as const;
+export const DEFAULT_MANAGER_PERMISSIONS = MANAGER_PERMISSIONS.map((p) => p.value).filter((p) => p !== "PURCHASE_NUMBERS");
 
 export const TIMEZONES = [
   { value: "Asia/Karachi", label: "Pakistan (PKT)" },

@@ -11,7 +11,7 @@ export default function AgentDashboardPage() {
   const profile = me.agentProfile;
 
   return (
-    <RoleGate role="AGENT">
+    <RoleGate role={["AGENT", "MANAGER"]}>
       <div className="mx-auto max-w-4xl space-y-6">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Hello, {me.firstName}</h1>

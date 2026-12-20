@@ -33,7 +33,7 @@ import { ResetPasswordDialog } from "./reset-password-dialog";
 import { UserFormDialog } from "./user-form-dialog";
 
 const STATUS_ITEMS = { all: "All statuses", active: "Active", inactive: "Inactive" };
-const ROLE_ITEMS = { any: "All roles", AGENT: "Agents", ADMIN: "Admins" };
+const ROLE_ITEMS = { any: "All roles", AGENT: "SDRs", MANAGER: "Managers", ADMIN: "Admins" };
 
 function formatDate(iso: string | null) {
   if (!iso) return "Never";
@@ -44,7 +44,7 @@ export function AgentsTable() {
   const me = useCurrentUser();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<NonNullable<UserFilters["status"]>>("all");
-  const [role, setRole] = useState<"any" | "AGENT" | "ADMIN">("any");
+  const [role, setRole] = useState<"any" | "AGENT" | "MANAGER" | "ADMIN">("any");
   const deferredSearch = useDeferredValue(search);
 
   const users = useUsers({ search: deferredSearch, status, role: role === "any" ? undefined : role });
@@ -175,8 +175,9 @@ export function AgentsTable() {
                   <TableCell className="hidden font-mono text-xs md:table-cell">{u.phone ?? "—"}</TableCell>
                   <TableCell>
                     <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>
-                      {u.role === "ADMIN" ? "Admin" : "Agent"}
+                      {u.role === "ADMIN" ? "Admin" : u.role === "MANAGER" ? "Manager" : "SDR"}
                     </Badge>
+                    {u.team && <div className="mt-1 text-xs text-muted-foreground">{u.team.name}</div>}
                   </TableCell>
                   <TableCell>
                     {u.isActive ? (

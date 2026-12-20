@@ -3,6 +3,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCurrentUser } from "@/features/auth/auth-provider";
 import { ChangePasswordForm } from "@/features/auth/change-password-form";
+import { ROLE_LABELS } from "@/features/auth/types";
 
 export default function ProfilePage() {
   const me = useCurrentUser();
@@ -10,7 +11,7 @@ export default function ProfilePage() {
     ["Name", `${me.firstName} ${me.lastName}`],
     ["Email", me.email],
     ["Phone", me.phone ?? "—"],
-    ["Role", me.role === "ADMIN" ? "Administrator" : "Agent"],
+    ["Role", ROLE_LABELS[me.role]],
     ["Company", me.company.name],
   ];
 

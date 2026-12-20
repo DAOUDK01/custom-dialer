@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
-import type { UserRole, UserView } from "@/features/auth/types";
+import type { ManagerPermission, UserRole, UserView } from "@/features/auth/types";
 
 export interface UserFilters {
   role?: UserRole;
@@ -15,7 +15,9 @@ export interface CreateUserPayload {
   phone?: string | null;
   role: UserRole;
   password: string;
-  agent?: { dailyCallLimit?: number | null; timezone?: string };
+  agent?: { dailyCallLimit?: number | null; dailyCallTarget?: number | null; timezone?: string };
+  teamId?: string | null;
+  managerPermissions?: ManagerPermission[];
 }
 
 export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "password">>;

@@ -73,14 +73,14 @@ export function resetThrottling(app: NestExpressApplication): void {
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE audit_logs, refresh_tokens, agent_profiles, users, companies RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE audit_logs, refresh_tokens, agent_profiles, teams, users, companies RESTART IDENTITY CASCADE',
   );
 }
 
 export async function seedCompany(
   prisma: PrismaService,
   slug: string,
-  users: { email: string; role: 'ADMIN' | 'AGENT'; isActive?: boolean }[],
+  users: { email: string; role: 'ADMIN' | 'MANAGER' | 'AGENT'; isActive?: boolean }[],
 ) {
   const company = await prisma.company.create({ data: { name: slug.toUpperCase(), slug } });
   const passwordHash = await fastHasher.hash(PASSWORD);

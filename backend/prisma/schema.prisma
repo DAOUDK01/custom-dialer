@@ -45,6 +45,7 @@ model Company {
   updatedAt DateTime      @updatedAt @db.Timestamptz(3)
 
   users     User[]
+  teams     Team[]
   auditLogs AuditLog[]
 
   @@map("companies")
@@ -54,7 +55,21 @@ model Company {
 
 enum UserRole {
   ADMIN
+  /// Runs one or more teams of agents (SDRs).
+  MANAGER
+  /// An SDR: calls the leads assigned to them.
   AGENT
+}
+
+/// What an admin allows a manager to do (admins can always do everything).
+enum ManagerPermission {
+  IMPORT_LEADS
+  ASSIGN_LEADS
+  MANAGE_CAMPAIGNS
+  MANAGE_SCRIPTS
+  MANAGE_TASKS
+  PURCHASE_NUMBERS
+  ASSIGN_NUMBERS
 }
 
 enum AgentStatus {
@@ -80,17 +95,44 @@ model User {
   isActive          Boolean   @default(true)
   lastLoginAt       DateTime? @db.Timestamptz(3)
   passwordChangedAt DateTime  @default(now()) @db.Timestamptz(3)
+  /// Team the user belongs to (agents; managers lead teams through Team.managerId).
+  teamId            String?   @db.Uuid
+  /// Only meaningful for role MANAGER.
+  managerPermissions ManagerPermission[] @default([])
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
   company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  team          Team?          @relation("TeamMembers", fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
+  managedTeams  Team[]         @relation("TeamManager")
   agentProfile  AgentProfile?
   refreshTokens RefreshToken[]
 
   /// Target of composite foreign keys from tenant-owned child tables.
   @@unique([id, companyId])
   @@index([companyId, role, isActive])
+  @@index([teamId])
   @@map("users")
+}
+
+/// A group of agents led by a manager. Managers see and manage only their teams.
+model Team {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @db.Uuid
+  name        String   @db.VarChar(80)
+  description String?  @db.VarChar(400)
+  managerId   String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  manager User?   @relation("TeamManager", fields: [managerId, companyId], references: [id, companyId], onDelete: Restrict)
+  members User[]  @relation("TeamMembers")
+
+  @@unique([id, companyId])
+  @@unique([companyId, name])
+  @@index([managerId])
+  @@map("teams")
 }
 
 /// Calling-floor data for users with role AGENT (created with the user).
@@ -104,6 +146,8 @@ model AgentProfile {
   maxConcurrentCalls Int         @default(1)
   /// Optional cap on outbound calls per day; null = no cap.
   dailyCallLimit     Int?
+  /// Calls the agent is expected to make per day (dashboard target); null = none.
+  dailyCallTarget    Int?
   /// The agent's own timezone (agents work from Pakistan by default).
   timezone           String      @default("Asia/Karachi") @db.VarChar(64)
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)

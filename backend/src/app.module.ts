@@ -4,12 +4,14 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { envSchema, type Env } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
+import { TeamsModule } from './teams/teams.module.js';
 import { TelephonyModule } from './telephony/telephony.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -47,10 +49,12 @@ import { UsersModule } from './users/users.module.js';
     }),
     DatabaseModule,
     AuditModule,
+    AccessModule,
     HealthModule,
     AuthModule,
     UsersModule,
     TelephonyModule,
+    TeamsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Grid3x3, LayoutDashboard, LogOut, PhoneCall, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Building2, Grid3x3, LayoutDashboard, LogOut, Network, PhoneCall, UserRound, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth, useCurrentUser } from "@/features/auth/auth-provider";
-import type { UserRole } from "@/features/auth/types";
+import { ROLE_LABELS, type UserRole } from "@/features/auth/types";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -26,9 +26,15 @@ interface NavItem {
 /** Only screens that exist are listed; more appear as each phase ships. */
 const NAV: Record<UserRole, NavItem[]> = {
   ADMIN: [
-    { href: "/admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/admin/agents", label: "Agents", icon: Users },
+    { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
+    { href: "/teams", label: "Teams", icon: Network },
+    { href: "/admin/agents", label: "Users", icon: Users },
+  ],
+  MANAGER: [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/dialer", label: "Dialer", icon: Grid3x3 },
+    { href: "/teams", label: "Teams", icon: Network },
   ],
   AGENT: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -144,7 +150,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
               {user.firstName} {user.lastName}
             </span>
             <span className="block truncate text-xs text-slate-500">
-              {user.role === "ADMIN" ? "Administrator" : "Agent"}
+              {ROLE_LABELS[user.role]}
             </span>
           </span>
         )}
