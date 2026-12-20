@@ -366,12 +366,20 @@ export function ImportWizard({ initialCampaignId = "" }: { initialCampaignId?: s
                 {importLeads.isPending && importLeads.variables?.dryRun && <Loader2 className="animate-spin" aria-hidden />}
                 Check for duplicates and errors
               </Button>
-              <Button disabled={!ready || !check || importLeads.isPending} onClick={() => void run(false)}>
+              <Button disabled={!ready || importLeads.isPending} onClick={() => void run(false)}>
                 {importLeads.isPending && !importLeads.variables?.dryRun && <Loader2 className="animate-spin" aria-hidden />}
-                Import {check ? check.imported.toLocaleString() : ""} leads
+                Import {check ? `${check.imported.toLocaleString()} leads` : "leads"} into {campaign.name}
               </Button>
             </div>
-            {!check && ready && <p className="text-xs text-muted-foreground">Run the check first; it changes nothing.</p>}
+            <p className="text-xs text-muted-foreground">
+              {ready
+                ? "The check is optional and changes nothing; duplicates are handled the same way on import."
+                : !hasPhone
+                  ? "Map one column to Phone (required) to continue."
+                  : !batchName.trim()
+                    ? "Give the list a name to continue."
+                    : "Choose the SDRs to assign the leads to, or leave them unassigned."}
+            </p>
           </CardContent>
         </Card>
       )}
