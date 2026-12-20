@@ -24,3 +24,15 @@ export const changePasswordSchema = z
     path: ['newPassword'],
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+const nameField = z.string().trim().min(1, 'Required').max(80);
+
+/** Public sign-up: creates a company and its first admin. */
+export const signupSchema = z.object({
+  companyName: z.string().trim().min(2, 'Company name is too short').max(120),
+  firstName: nameField,
+  lastName: nameField,
+  email: emailSchema,
+  password: newPasswordSchema,
+});
+export type SignupInput = z.infer<typeof signupSchema>;

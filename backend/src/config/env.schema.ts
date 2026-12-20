@@ -43,6 +43,10 @@ export const envSchema = z.object({
     .trim()
     .refine((s) => Buffer.byteLength(s, 'utf8') >= 32, 'JWT_SECRET must be at least 32 bytes'),
 
+  // Public sign-up page: anyone can create a company and become its admin.
+  // Set to false to allow only accounts made by an admin or the CLI.
+  SIGNUP_ENABLED: z.enum(['true', 'false']).default('true'),
+
   // Task reminders: a worker turns due reminders into in-app notifications
   // every 30 s. Off in tests, which run the sweep themselves.
   REMINDERS_ENABLED: z.enum(['true', 'false']).default('true'),

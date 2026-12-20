@@ -27,3 +27,22 @@ export async function changePasswordRequest(currentPassword: string, newPassword
   session.setAccessToken(res.accessToken);
   return res.user;
 }
+
+export interface SignupValues {
+  companyName: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+}
+
+/** Creates a company with the caller as its admin, and signs them in. */
+export async function signupRequest(values: SignupValues) {
+  const res = await apiFetch<TokenResponse<SessionUser>>("/auth/signup", { method: "POST", json: values });
+  session.setAccessToken(res.accessToken);
+  return res.user;
+}
+
+export function signupStatusRequest() {
+  return apiFetch<{ enabled: boolean }>("/auth/signup");
+}

@@ -9,7 +9,10 @@ import { z } from "zod";
  * Next.js only inlines static references.
  */
 const publicConfigSchema = z.object({
-  apiUrl: z.url().default("http://localhost:4000/api"),
+  // A full URL, or a same-origin path such as "/api" when next.config.ts
+  // forwards it to the API (the deployed setup, so the sign-in cookie stays
+  // first-party).
+  apiUrl: z.union([z.url(), z.string().regex(/^\/[^/]/, "Must be a URL or a path like /api")]).default("http://localhost:4000/api"),
 });
 
 export const publicConfig = publicConfigSchema.parse({

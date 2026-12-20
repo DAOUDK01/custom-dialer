@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuthenticationStorage, TokenService } from '@nestjs/authentication';
 import { AuditService } from '../audit/audit.service.js';
+import { isUniqueViolation } from '../common/prisma-errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { sessionUserSelect, type SessionUserView } from '../users/user.view.js';
+import type { SignupInput } from './auth.schemas.js';
 import { CredentialsService } from './credentials.service.js';
 
 export interface SignedIn {
@@ -50,6 +52,53 @@ export class AuthService {
     });
 
     return { ...tokens, user };
+  }
+
+  /**
+   * Public sign-up: creates a new company with the caller as its admin, then
+   * signs them in. The company handle comes from the name, with a numeric
+   * suffix when it is taken.
+   */
+  async signup(input: SignupInput, meta: RequestMeta): Promise<SignedIn> {
+    const passwordHash = await this.credentials.hash(input.password);
+    let userId: string;
+    try {
+      userId = await this.prisma.$transaction(async (tx) => {
+        const slug = await uniqueSlug(input.companyName, (s) =>
+          tx.company.findUnique({ where: { slug: s }, select: { id: true } }).then(Boolean),
+        );
+        const company = await tx.company.create({ data: { name: input.companyName, slug } });
+        const user = await tx.user.create({
+          data: {
+            companyId: company.id,
+            email: input.email,
+            passwordHash,
+            role: 'ADMIN',
+            firstName: input.firstName,
+            lastName: input.lastName,
+            lastLoginAt: new Date(),
+          },
+          select: { id: true },
+        });
+        await this.audit.record(
+          {
+            companyId: company.id,
+            actorUserId: user.id,
+            action: 'company.signup',
+            entityType: 'company',
+            entityId: company.id,
+            meta,
+          },
+          tx,
+        );
+        return user.id;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('An account with this email already exists');
+      throw error;
+    }
+    const tokens = await this.tokens.issue(userId, { method: 'password' });
+    return { ...tokens, user: await this.me(userId) };
   }
 
   /**
@@ -127,6 +176,27 @@ export class AuthService {
     const tokens = await this.tokens.issue(userId, { method: 'password' });
     return { ...tokens, user: await this.me(userId) };
   }
+}
+
+export function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+    .replace(/-+$/, '');
+  return slug.length >= 2 ? slug : 'company';
+}
+
+async function uniqueSlug(name: string, taken: (slug: string) => Promise<boolean>): Promise<string> {
+  const base = slugify(name);
+  if (!(await taken(base))) return base;
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${base}-${n}`;
+    if (!(await taken(candidate))) return candidate;
+  }
+  return `${base}-${Date.now().toString(36)}`;
 }
 
 function sha256(value: string): string {

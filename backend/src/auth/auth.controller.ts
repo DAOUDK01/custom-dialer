@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
@@ -7,7 +7,14 @@ import type { Request, Response } from 'express';
 import { ReqMeta, type RequestMeta } from '../common/request-meta.js';
 import type { Env } from '../config/env.schema.js';
 import type { AuthUser } from './auth.types.js';
-import { changePasswordSchema, loginSchema, type ChangePasswordInput, type LoginInput } from './auth.schemas.js';
+import {
+  changePasswordSchema,
+  loginSchema,
+  signupSchema,
+  type ChangePasswordInput,
+  type LoginInput,
+  type SignupInput,
+} from './auth.schemas.js';
 import { AuthService, type SignedIn } from './auth.service.js';
 import { assertTrustedOrigin, clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './refresh-cookie.js';
 
@@ -20,6 +27,7 @@ import { assertTrustedOrigin, clearRefreshCookie, readRefreshCookie, setRefreshC
 export class AuthController {
   private readonly secureCookie: boolean;
   private readonly frontendUrl: string;
+  private readonly signupEnabled: boolean;
 
   constructor(
     private readonly auth: AuthService,
@@ -27,6 +35,30 @@ export class AuthController {
   ) {
     this.secureCookie = config.get('NODE_ENV', { infer: true }) === 'production';
     this.frontendUrl = config.get('FRONTEND_URL', { infer: true });
+    this.signupEnabled = config.get('SIGNUP_ENABLED', { infer: true }) === 'true';
+  }
+
+  /** Tells the web app whether to offer the sign-up page. */
+  @Public()
+  @Get('signup')
+  signupStatus() {
+    return { enabled: this.signupEnabled };
+  }
+
+  @Public()
+  @Post('signup')
+  @HttpCode(201)
+  // Abuse protection: 5 sign-ups per hour per client IP.
+  @Throttle({ default: { limit: 5, ttl: 3_600_000 } })
+  async signup(
+    @Body({ schema: signupSchema }) body: SignupInput,
+    @ReqMeta() meta: RequestMeta,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!this.signupEnabled) throw new NotFoundException();
+    assertTrustedOrigin(req, this.frontendUrl);
+    return this.respond(res, await this.auth.signup(body, meta));
   }
 
   @Public()

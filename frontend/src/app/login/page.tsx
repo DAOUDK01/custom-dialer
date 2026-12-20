@@ -1,6 +1,7 @@
 "use client";
 
 import { PhoneCall } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { homePathFor, useAuth } from "@/features/auth/auth-provider";
@@ -28,8 +29,14 @@ export default function LoginPage() {
         </div>
         <div className="rounded-2xl bg-white p-8 shadow-xl">
           <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-          <p className="mt-1 mb-6 text-sm text-muted-foreground">Use the account your administrator created for you.</p>
+          <p className="mt-1 mb-6 text-sm text-muted-foreground">Use your email and password.</p>
           <LoginForm />
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            New here?{" "}
+            <Link href="/signup" className="font-medium text-indigo-600 hover:underline">
+              Create a company
+            </Link>
+          </p>
         </div>
       </div>
     </main>

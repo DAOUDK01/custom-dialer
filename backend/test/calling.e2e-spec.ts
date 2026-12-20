@@ -218,6 +218,24 @@ describe('Calling workflow, tasks & reminders (e2e)', () => {
       await http(app).post('/api/notifications/read').set(as('sdr1@acme.test')).send({ ids: 'all' }).expect(200);
       expect((await http(app).get('/api/notifications').set(as('sdr1@acme.test'))).body.unread).toBe(0);
     });
+
+    it('a due reminder also goes out when its assignee checks notifications (no timer needed)', async () => {
+      await prisma.task.create({
+        data: {
+          companyId: acme.company.id,
+          type: 'TASK',
+          title: 'Send the quote',
+          assigneeId: id('sdr1@acme.test'),
+          reminderAt: new Date(Date.now() - 1000),
+        },
+      });
+      // Someone else checking does not send it.
+      expect((await http(app).get('/api/notifications').set(as('sdr2@acme.test')).expect(200)).body.unread).toBe(0);
+      const first = await http(app).get('/api/notifications').set(as('sdr1@acme.test')).expect(200);
+      expect(first.body.items[0]).toMatchObject({ type: 'reminder.task', title: 'Reminder: Send the quote' });
+      const again = await http(app).get('/api/notifications').set(as('sdr1@acme.test')).expect(200);
+      expect(again.body.unread).toBe(1);
+    });
   });
 
   it('scripts: managers with MANAGE_SCRIPTS write them, SDRs read the ones for their campaigns', async () => {

@@ -50,10 +50,18 @@ export class NotificationsService implements OnModuleInit, OnApplicationShutdown
     return db.notification.create({ data: { ...n, body: n.body ?? null, link: n.link ?? null } });
   }
 
-  /** Sends due reminders; returns how many were sent. */
-  async sweepReminders(now = new Date()): Promise<number> {
+  /**
+   * Sends due reminders (all of them, or only one user's); returns how many
+   * were sent.
+   */
+  async sweepReminders(now = new Date(), assigneeId?: string): Promise<number> {
     const due = await this.prisma.task.findMany({
-      where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, reminderAt: { lte: now }, reminderSentAt: null },
+      where: {
+        status: { in: ['OPEN', 'IN_PROGRESS'] },
+        reminderAt: { lte: now },
+        reminderSentAt: null,
+        ...(assigneeId && { assigneeId }),
+      },
       select: {
         id: true,
         companyId: true,
@@ -85,6 +93,12 @@ export class NotificationsService implements OnModuleInit, OnApplicationShutdown
   }
 
   async list(userId: string, unreadOnly: boolean) {
+    // The bell polls this every 30 s, so a user's due reminders also go out
+    // here. On serverless hosting there is no always-on timer between
+    // requests; the claim in sweepReminders keeps this from sending twice.
+    await this.sweepReminders(new Date(), userId).catch((e: unknown) =>
+      this.logger.error(`Reminder sweep failed: ${(e as Error).message}`),
+    );
     const [items, unread] = await Promise.all([
       this.prisma.notification.findMany({
         where: { userId, ...(unreadOnly && { readAt: null }) },
