@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { RateLimitGuard, RateLimitStore } from './common/rate-limit.js';
 import { AccessModule } from './access/access.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -49,12 +49,6 @@ import { UsersModule } from './users/users.module.js';
       }),
     }),
     AuthorizationModule.forRoot(),
-    ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        throttlers: [{ ttl: 60_000, limit: config.get('THROTTLE_LIMIT', { infer: true }) }],
-      }),
-    }),
     DatabaseModule,
     AuditModule,
     AccessModule,
@@ -73,7 +67,8 @@ import { UsersModule } from './users/users.module.js';
     ReportsModule,
   ],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    RateLimitStore,
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })

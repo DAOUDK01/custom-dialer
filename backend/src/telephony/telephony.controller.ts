@@ -1,7 +1,7 @@
 import { Controller, Get, HttpCode, Post, ServiceUnavailableException } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { CurrentUser } from '@nestjs/authentication';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle } from '../common/rate-limit.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { TelephonyProvider, TelephonyUnavailableError } from './telephony.provider.js';
 

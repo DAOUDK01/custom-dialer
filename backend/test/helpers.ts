@@ -1,7 +1,7 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { ThrottlerStorage, type ThrottlerStorageService } from '@nestjs/throttler';
+import { RateLimitStore } from '../src/common/rate-limit.js';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
@@ -96,9 +96,7 @@ export function http(app: NestExpressApplication) {
  * from one address; the limit itself is covered by its own test.
  */
 export function resetThrottling(app: NestExpressApplication): void {
-  // Clears both the records and the hit timestamps (clearing `storage` alone
-  // leaves the hit counts in place); the sweep restarts on the next hit.
-  app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
+  app.get(RateLimitStore).reset();
 }
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, NotFoundException, Post, Req, Res, Una
 import { ConfigService } from '@nestjs/config';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle } from '../common/rate-limit.js';
 import type { Request, Response } from 'express';
 import { ReqMeta, type RequestMeta } from '../common/request-meta.js';
 import type { Env } from '../config/env.schema.js';

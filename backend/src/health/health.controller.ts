@@ -5,7 +5,7 @@ import {
   PrismaHealthIndicator,
 } from '@nestjs/terminus';
 import { Public } from '@nestjs/authentication';
-import { SkipThrottle } from '@nestjs/throttler';
+import { SkipThrottle } from '../common/rate-limit.js';
 import { PrismaService } from '../database/prisma.service.js';
 
 /**

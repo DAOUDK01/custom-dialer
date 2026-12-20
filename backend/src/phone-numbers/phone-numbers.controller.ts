@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle } from '../common/rate-limit.js';
 import { AccessService } from '../access/access.service.js';
 import { StaffPolicy } from '../access/staff.policy.js';
 import { ReqMeta, type RequestMeta } from '../common/request-meta.js';
