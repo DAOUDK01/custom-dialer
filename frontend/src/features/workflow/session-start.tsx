@@ -127,7 +127,7 @@ export function SessionStart() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button disabled={!first} render={first ? <Link href={`/leads/${first.id}?${sessionQs.toString()}`} /> : undefined}>
+          <Button disabled={!first} nativeButton={!first} render={first ? <Link href={`/leads/${first.id}?${sessionQs.toString()}`} /> : undefined}>
             <Play aria-hidden /> Start calling
           </Button>
           <p className="text-sm text-muted-foreground" aria-live="polite">

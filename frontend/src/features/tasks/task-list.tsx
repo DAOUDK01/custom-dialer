@@ -94,7 +94,7 @@ export function TaskList({ tasks, empty, showLead = true }: { tasks: Task[]; emp
               <Badge className={cn("shrink-0", PRIORITY_STYLE[t.priority])}>{t.priority.toLowerCase()}</Badge>
               <div className="flex shrink-0">
                 {t.lead && !done && (
-                  <Button size="icon-sm" variant="ghost" aria-label={`Call ${t.lead.businessName ?? t.lead.phone}`} render={<Link href={`/leads/${t.lead.id}?call=1`} />}>
+                  <Button size="icon-sm" variant="ghost" aria-label={`Call ${t.lead.businessName ?? t.lead.phone}`} nativeButton={false} render={<Link href={`/leads/${t.lead.id}?call=1`} />}>
                     <Phone aria-hidden />
                   </Button>
                 )}

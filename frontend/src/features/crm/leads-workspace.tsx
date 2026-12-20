@@ -56,10 +56,10 @@ export function LeadsWorkspace({ title, defaultView }: { title: string; defaultV
           </div>
           {me.role !== "AGENT" && (
             <>
-              <Button variant="outline" render={<Link href="/leads/new" />}>
+              <Button variant="outline" nativeButton={false} render={<Link href="/leads/new" />}>
                 <Plus aria-hidden /> Lead
               </Button>
-              <Button render={<Link href="/leads/import" />}>
+              <Button nativeButton={false} render={<Link href="/leads/import" />}>
                 <Upload aria-hidden /> Import
               </Button>
             </>

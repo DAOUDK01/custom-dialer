@@ -103,7 +103,7 @@ export function Leaderboard({ data }: { data: Overview }) {
   const rows = [...data.byUser].sort((a, b) => b.dials - a.dials);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full text-sm [&_td]:px-1.5 [&_td]:whitespace-nowrap [&_th]:px-1.5 [&_th]:whitespace-nowrap">
         <thead className="text-left text-xs text-muted-foreground">
           <tr>
             <th className="py-1 font-medium">Name</th>
@@ -112,7 +112,7 @@ export function Leaderboard({ data }: { data: Overview }) {
             <th className="py-1 text-right font-medium">Talk</th>
             <th className="py-1 text-right font-medium">Interested</th>
             <th className="py-1 text-right font-medium">Booked</th>
-            <th className="py-1 pl-4 font-medium">Target</th>
+            <th className="py-1 font-medium">Target</th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -122,22 +122,22 @@ export function Leaderboard({ data }: { data: Overview }) {
               <tr key={r.user.id}>
                 <td className="py-1.5">
                   {r.user.firstName} {r.user.lastName}
-                  {r.user.team && <span className="ml-1 text-xs text-muted-foreground">· {r.user.team}</span>}
+                  {r.user.team && <span className="block text-xs text-muted-foreground">{r.user.team}</span>}
                 </td>
                 <td className="text-right tabular-nums">{r.dials}</td>
                 <td className="text-right tabular-nums">{r.connected}</td>
                 <td className="text-right tabular-nums">{formatDuration(r.talkSeconds)}</td>
                 <td className="text-right tabular-nums">{r.interested}</td>
                 <td className="text-right tabular-nums">{r.appointments}</td>
-                <td className="pl-4">
+                <td>
                   {pct === null ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
-                    <span className="flex items-center gap-2 text-xs tabular-nums">
-                      <span className="h-1.5 w-20 rounded-full bg-slate-100">
+                    <span className="block text-xs tabular-nums">
+                      {r.dials}/{r.target}
+                      <span className="mt-1 block h-1.5 w-full min-w-10 rounded-full bg-slate-100">
                         <span className="block h-1.5 rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
                       </span>
-                      {r.dials}/{r.target}
                     </span>
                   )}
                 </td>
@@ -160,7 +160,7 @@ export function DashboardOverview({ showTeam }: { showTeam: boolean }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <RangeTabs value={range} onChange={setRange} />
-        <Button size="sm" render={<Link href="/dialer" />}>
+        <Button size="sm" nativeButton={false} render={<Link href="/dialer" />}>
           <Phone aria-hidden /> Start calling
         </Button>
       </div>

@@ -240,6 +240,7 @@ export function SheetView({ filters, campaign }: { filters: LeadFilters; campaig
                     className="text-emerald-700 hover:bg-emerald-50"
                     aria-label={`Open and call ${lead.businessName ?? lead.phone}`}
                     disabled={lead.doNotContact}
+                    nativeButton={lead.doNotContact}
                     render={lead.doNotContact ? undefined : <Link href={`/leads/${lead.id}?call=1`} />}
                   >
                     <Phone aria-hidden />

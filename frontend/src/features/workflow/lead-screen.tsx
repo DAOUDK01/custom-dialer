@@ -48,7 +48,7 @@ export function LeadScreen({ leadId }: { leadId: string }) {
     return (
       <div className="mx-auto mt-16 max-w-md text-center">
         <p className="text-sm text-red-700">{lead.error.message}</p>
-        <Button variant="link" render={<Link href="/leads" />}>
+        <Button variant="link" nativeButton={false} render={<Link href="/leads" />}>
           Back to lead lists
         </Button>
       </div>

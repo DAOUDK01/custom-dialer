@@ -161,7 +161,7 @@ export function ImportWizard() {
           <p className="text-lg font-medium">{result.imported.toLocaleString()} leads imported into {campaign?.name}</p>
           <ReportSummary report={result} duplicatesMode={duplicates} />
           <div className="flex justify-center gap-2">
-            <Button render={<Link href={`/leads?campaignId=${campaignId}${result.batchId ? `&batchId=${result.batchId}` : ""}`} />}>Open the leads</Button>
+            <Button nativeButton={false} render={<Link href={`/leads?campaignId=${campaignId}${result.batchId ? `&batchId=${result.batchId}` : ""}`} />}>Open the leads</Button>
             <Button
               variant="outline"
               onClick={() => {

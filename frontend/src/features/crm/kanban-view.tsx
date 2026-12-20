@@ -227,11 +227,12 @@ function LeadCard({
           variant="outline"
           className="text-emerald-700"
           disabled={lead.doNotContact}
+          nativeButton={lead.doNotContact}
           render={lead.doNotContact ? undefined : <Link href={`/leads/${lead.id}?call=1`} />}
         >
           <Phone aria-hidden /> Call
         </Button>
-        <Button size="xs" variant="outline" render={<Link href={`/leads/${lead.id}?tab=tasks`} />}>
+        <Button size="xs" variant="outline" nativeButton={false} render={<Link href={`/leads/${lead.id}?tab=tasks`} />}>
           <CalendarClock aria-hidden /> Follow-up
         </Button>
       </div>

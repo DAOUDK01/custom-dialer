@@ -67,7 +67,7 @@ export function CampaignSettings() {
   if (campaigns.isPending) return <Loader2 className="mx-auto mt-10 animate-spin text-muted-foreground" aria-label="Loading" />;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+    <div className="grid gap-6 xl:grid-cols-[18rem_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Campaigns</CardTitle>
@@ -272,7 +272,7 @@ function StagesEditor({ campaign }: { campaign: Campaign }) {
       </CardHeader>
       <CardContent className="space-y-2">
         {stages.map((s, i) => (
-          <div key={s.id ?? `new-${i}`} className="grid grid-cols-[1fr_8rem_9rem_auto] items-center gap-2">
+          <div key={s.id ?? `new-${i}`} className="grid grid-cols-[minmax(9rem,1fr)_8rem_9rem_auto] items-center gap-2">
             <div className="flex items-center gap-2">
               <span className={cn("size-3 shrink-0 rounded-full", stageColor(s.color).dot)} aria-hidden />
               <Input aria-label="Stage name" value={s.name} maxLength={60} onChange={(e) => patch(i, { name: e.target.value })} />
@@ -337,7 +337,7 @@ function FieldsEditor({ campaign }: { campaign: Campaign }) {
       <CardContent className="space-y-2">
         {fields.length === 0 && <p className="text-sm text-muted-foreground">None yet. Columns are also created while importing a sheet.</p>}
         {fields.map((f, i) => (
-          <div key={f.id ?? `new-${i}`} className="grid grid-cols-[1fr_9rem_auto_auto] items-center gap-2">
+          <div key={f.id ?? `new-${i}`} className="grid grid-cols-[minmax(9rem,1fr)_9rem_auto_auto] items-center gap-2">
             <div className="space-y-1">
               <Input aria-label="Column name" value={f.label} maxLength={80} onChange={(e) => patch(i, { label: e.target.value })} />
               {f.type === "SELECT" && (
