@@ -47,6 +47,9 @@ model Company {
   users     User[]
   teams     Team[]
   campaigns Campaign[]
+  calls     Call[]
+  scripts   Script[]
+  tasks     Task[]
   auditLogs AuditLog[]
 
   @@map("companies")
@@ -273,6 +276,7 @@ model Campaign {
   team    Team?           @relation(fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
   stages  PipelineStage[]
   fields  LeadField[]
+  scripts Script[]
   batches LeadBatch[]
   leads   Lead[]
 
@@ -395,6 +399,8 @@ model Lead {
   assignedTo   User?             @relation("LeadAssignee", fields: [assignedToId, companyId], references: [id, companyId], onDelete: Restrict)
   stageChanges LeadStageChange[]
   notes        LeadNote[]
+  calls        Call[]
+  tasks        Task[]
 
   @@unique([id, companyId])
   @@index([companyId, campaignId, listDate])
@@ -433,4 +439,158 @@ model LeadNote {
 
   @@index([leadId, createdAt])
   @@map("lead_notes")
+}
+
+// ─── Calling ────────────────────────────────────────────────────────────────
+
+enum CallDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  ANSWERED
+  COMPLETED
+  FAILED
+}
+
+/// One call attempt, logged by the web app around the browser call.
+model Call {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  companyId      String        @db.Uuid
+  userId         String        @db.Uuid
+  leadId         String?       @db.Uuid
+  campaignId     String?       @db.Uuid
+  direction      CallDirection @default(OUTBOUND)
+  /// Caller ID used (E.164).
+  fromNumber     String?       @db.VarChar(20)
+  toNumber       String        @db.VarChar(20)
+  providerCallId String?       @db.VarChar(120)
+  status         CallStatus    @default(INITIATED)
+  startedAt      DateTime      @default(now()) @db.Timestamptz(3)
+  answeredAt     DateTime?     @db.Timestamptz(3)
+  endedAt        DateTime?     @db.Timestamptz(3)
+  /// Talk time in seconds (0 when never answered).
+  durationSec    Int           @default(0)
+  outcome        CallOutcome?
+  notes          String?       @db.VarChar(5000)
+  /// Set when the provider records the call (where permitted).
+  recordingUrl   String?       @db.VarChar(500)
+  dispositionAt  DateTime?     @db.Timestamptz(3)
+  failureReason  String?       @db.VarChar(300)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lead    Lead?   @relation(fields: [leadId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@unique([id, companyId])
+  @@index([companyId, startedAt])
+  @@index([companyId, userId, startedAt])
+  @@index([leadId, startedAt])
+  @@map("calls")
+}
+
+/// Calling script with objection handling; campaign-specific or company-wide.
+model Script {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  companyId  String   @db.Uuid
+  /// Null = available in every campaign.
+  campaignId String?  @db.Uuid
+  name       String   @db.VarChar(120)
+  /// Plain text; {{contactName}}, {{businessName}}, {{agentName}} are filled in.
+  body       String   @db.VarChar(20000)
+  /// [{ "objection": "...", "response": "..." }]
+  objections Json     @default("[]")
+  isActive   Boolean  @default(true)
+  createdById String? @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  campaign Campaign? @relation(fields: [campaignId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@index([companyId, campaignId, isActive])
+  @@map("scripts")
+}
+
+// ─── Tasks, follow-ups, reminders ───────────────────────────────────────────
+
+enum TaskType {
+  TASK
+  /// A callback to a lead; drives the calling queue and Lead.nextFollowUpAt.
+  FOLLOW_UP
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum Recurrence {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model Task {
+  id               String       @id @default(uuid(7)) @db.Uuid
+  companyId        String       @db.Uuid
+  type             TaskType     @default(TASK)
+  title            String       @db.VarChar(200)
+  description      String?      @db.VarChar(5000)
+  assigneeId       String       @db.Uuid
+  createdById      String?      @db.Uuid
+  leadId           String?      @db.Uuid
+  dueAt            DateTime?    @db.Timestamptz(3)
+  /// Callbacks: the prospect's zone the time was chosen in.
+  prospectTimezone String?      @db.VarChar(64)
+  priority         TaskPriority @default(MEDIUM)
+  status           TaskStatus   @default(OPEN)
+  reminderAt       DateTime?    @db.Timestamptz(3)
+  reminderSentAt   DateTime?    @db.Timestamptz(3)
+  /// [{ "text": "...", "done": false }]
+  checklist        Json         @default("[]")
+  recurrence       Recurrence   @default(NONE)
+  recurrenceEndsAt DateTime?    @db.Timestamptz(3)
+  /// First task of a recurring series (null for one-time tasks).
+  seriesId         String?      @db.Uuid
+  completedAt      DateTime?    @db.Timestamptz(3)
+  completedById    String?      @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lead    Lead?   @relation(fields: [leadId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@index([companyId, assigneeId, status, dueAt])
+  @@index([leadId, type, status, dueAt])
+  @@index([status, reminderAt])
+  @@map("tasks")
+}
+
+/// In-app notification (reminders, assignments), shown and toasted by the web app.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  companyId String    @db.Uuid
+  userId    String    @db.Uuid
+  type      String    @db.VarChar(40)
+  title     String    @db.VarChar(200)
+  body      String?   @db.VarChar(1000)
+  link      String?   @db.VarChar(300)
+  readAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
 }

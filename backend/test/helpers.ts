@@ -44,6 +44,7 @@ export class FakeTelephonyProvider extends TelephonyProvider {
 
 export async function createTestApp(telephony: TelephonyProvider = new FakeTelephonyProvider()): Promise<NestExpressApplication> {
   process.env.FRONTEND_URL = FRONTEND;
+  process.env.REMINDERS_ENABLED = 'false';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PasswordHasher)
     .useValue(fastHasher)
@@ -73,7 +74,7 @@ export function resetThrottling(app: NestExpressApplication): void {
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE audit_logs, refresh_tokens, agent_profiles, lead_notes, lead_stage_changes, leads, lead_batches, lead_fields, pipeline_stages, campaigns, teams, users, companies RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE audit_logs, refresh_tokens, agent_profiles, notifications, tasks, calls, scripts, lead_notes, lead_stage_changes, leads, lead_batches, lead_fields, pipeline_stages, campaigns, teams, users, companies RESTART IDENTITY CASCADE',
   );
 }
 

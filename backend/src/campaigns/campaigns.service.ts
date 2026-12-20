@@ -111,7 +111,7 @@ export class CampaignsService {
             timezone: input.timezone,
             callingHoursStart: input.callingHoursStart,
             callingHoursEnd: input.callingHoursEnd,
-            callingDays: [...new Set(input.callingDays)].sort(),
+            callingDays: [...new Set(input.callingDays)].sort((a, b) => a - b),
             isActive: input.isActive,
             stages: {
               create: DEFAULT_STAGES.map((s, position) => ({ ...s, position })),
@@ -142,7 +142,7 @@ export class CampaignsService {
           data: {
             ...input,
             teamId,
-            callingDays: input.callingDays ? [...new Set(input.callingDays)].sort() : undefined,
+            callingDays: input.callingDays ? [...new Set(input.callingDays)].sort((a, b) => a - b) : undefined,
           },
         });
         await this.audit.record(

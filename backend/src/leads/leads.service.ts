@@ -17,7 +17,6 @@ import type {
   UpdateLeadInput,
 } from './leads.schemas.js';
 
-type Tx = Prisma.TransactionClient;
 
 export const leadViewSelect = {
   id: true,

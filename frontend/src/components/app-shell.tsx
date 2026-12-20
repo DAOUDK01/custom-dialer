@@ -2,7 +2,9 @@
 
 import {
   Building2,
+  FileText,
   Grid3x3,
+  ListTodo,
   Kanban,
   LayoutDashboard,
   LogOut,
@@ -28,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth, useCurrentUser } from "@/features/auth/auth-provider";
 import { ROLE_LABELS, type UserRole } from "@/features/auth/types";
+import { NotificationsBell } from "@/features/tasks/notifications-bell";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -43,6 +46,8 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/leads", label: "Lead Lists", icon: Sheet },
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
+    { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/scripts", label: "Scripts", icon: FileText },
     { href: "/teams", label: "Teams", icon: Network },
     { href: "/admin/agents", label: "Users", icon: Users },
     { href: "/settings", label: "Settings", icon: Settings },
@@ -52,6 +57,8 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/leads", label: "Lead Lists", icon: Sheet },
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
+    { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/scripts", label: "Scripts", icon: FileText },
     { href: "/teams", label: "Teams", icon: Network },
     { href: "/settings", label: "Settings", icon: Settings },
   ],
@@ -60,6 +67,8 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/leads", label: "Lead Lists", icon: Sheet },
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
+    { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/scripts", label: "Scripts", icon: FileText },
   ],
 };
 
@@ -80,7 +89,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="rounded-lg bg-indigo-500 p-1.5">
             <PhoneCall className="size-4" aria-hidden />
           </div>
-          <span className="font-semibold tracking-tight">Business Dialer</span>
+          <span className="flex-1 font-semibold tracking-tight">Business Dialer</span>
+          <NotificationsBell />
         </div>
         <div className="mx-3 mb-4 flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs">
           <Building2 className="size-3.5 shrink-0 text-slate-500" aria-hidden />
@@ -134,6 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
+          <NotificationsBell />
           <UserMenu compact />
         </header>
 

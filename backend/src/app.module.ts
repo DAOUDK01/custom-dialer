@@ -14,6 +14,9 @@ import { HealthModule } from './health/health.module.js';
 import { TeamsModule } from './teams/teams.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 import { LeadsModule } from './leads/leads.module.js';
+import { CallsModule } from './calls/calls.module.js';
+import { ScriptsModule } from './scripts/scripts.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 import { TelephonyModule } from './telephony/telephony.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -59,6 +62,9 @@ import { UsersModule } from './users/users.module.js';
     TeamsModule,
     CampaignsModule,
     LeadsModule,
+    TasksModule,
+    CallsModule,
+    ScriptsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

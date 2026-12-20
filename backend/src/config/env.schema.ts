@@ -43,6 +43,10 @@ export const envSchema = z.object({
     .trim()
     .refine((s) => Buffer.byteLength(s, 'utf8') >= 32, 'JWT_SECRET must be at least 32 bytes'),
 
+  // Task reminders: a worker turns due reminders into in-app notifications
+  // every 30 s. Off in tests, which run the sweep themselves.
+  REMINDERS_ENABLED: z.enum(['true', 'false']).default('true'),
+
   // Telephony. Optional: without them the API runs and calling reports "not
   // set up". Placeholders only, never commit values.
   SIGNALWIRE_PROJECT_ID: optionalString,

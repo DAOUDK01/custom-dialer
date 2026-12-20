@@ -43,10 +43,11 @@ function microphoneProblem(error: unknown): string {
  * call in progress. Credentials come from our API, never from the bundle, and
  * are renewed by the SDK through `refresh` before they expire.
  */
-export function useSoftphone() {
+export function useSoftphone({ enabled = true }: { enabled?: boolean } = {}) {
   const [line, setLine] = useState<LineState>({ status: "connecting" });
   const [call, setCall] = useState<CallState>({ phase: "idle" });
   const [muted, setMuted] = useState(false);
+  const [held, setHeld] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const clientRef = useRef<SignalWire | null>(null);
@@ -57,6 +58,7 @@ export function useSoftphone() {
 
   // --- connection ---------------------------------------------------------
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let client: SignalWire | null = null;
     const subs: Subscription[] = [];
@@ -100,7 +102,7 @@ export function useSoftphone() {
       client?.destroy();
       clientRef.current = null;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
 
   const reconnect = useCallback(() => {
     setLine({ status: "connecting" });
@@ -115,6 +117,7 @@ export function useSoftphone() {
     callSubs.current = [];
     if (audioRef.current) audioRef.current.srcObject = null;
     setMuted(false);
+    setHeld(false);
     setCall({
       phase: "ended",
       to,
@@ -123,8 +126,9 @@ export function useSoftphone() {
     });
   }, []);
 
+  /** `from`: caller ID to show (an assigned number); defaults to the server's number. */
   const dial = useCallback(
-    async (to: string) => {
+    async (to: string, from?: string | null) => {
       const client = clientRef.current;
       if (!client || callRef.current) return;
       setCall({ phase: "starting", to });
@@ -145,7 +149,7 @@ export function useSoftphone() {
         const options = {
           audio: true,
           video: false,
-          ...(callerIdRef.current ? { from: callerIdRef.current } : {}),
+          ...((from ?? callerIdRef.current) ? { from: from ?? callerIdRef.current } : {}),
         } as DialOptions;
         placed = await client.dial(to, options);
       } catch (error) {
@@ -207,6 +211,16 @@ export function useSoftphone() {
     });
   }, []);
 
+  /** Hold pauses our media both ways (the prospect hears silence). */
+  const toggleHold = useCallback(() => {
+    const current = callRef.current;
+    if (!current) return;
+    void current
+      .toggleHold()
+      .then(() => setHeld((h) => !h))
+      .catch(() => undefined);
+  }, []);
+
   const sendDigit = useCallback((digit: string) => {
     void callRef.current?.sendDigits(digit).catch(() => undefined);
   }, []);
@@ -215,5 +229,5 @@ export function useSoftphone() {
     setCall((c) => (c.phase === "ended" ? { phase: "idle" } : c));
   }, []);
 
-  return { line, call, muted, audioRef, dial, hangup, toggleMute, sendDigit, reset, reconnect };
+  return { line, call, muted, held, audioRef, dial, hangup, toggleMute, toggleHold, sendDigit, reset, reconnect };
 }
