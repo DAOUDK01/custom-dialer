@@ -32,6 +32,10 @@ export const envSchema = z.object({
 
   // Rate limiting (per client, per minute)
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  // Number of reverse proxies in front of the API (load balancer = 1). Only
+  // then is X-Forwarded-For trusted for the client IP; with 0, a client could
+  // otherwise fake its IP and bypass rate limits.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 
   // Auth: HS256 signing key for access tokens, at least 32 bytes.
   JWT_SECRET: z
@@ -39,11 +43,19 @@ export const envSchema = z.object({
     .trim()
     .refine((s) => Buffer.byteLength(s, 'utf8') >= 32, 'JWT_SECRET must be at least 32 bytes'),
 
-  // Telephony (required from Phase 6). Placeholders only, never commit values.
+  // Telephony. Optional: without them the API runs and calling reports "not
+  // set up". Placeholders only, never commit values.
   SIGNALWIRE_PROJECT_ID: optionalString,
   SIGNALWIRE_TOKEN: optionalString,
-  SIGNALWIRE_SPACE_URL: optionalString,
-  SIGNALWIRE_PHONE_NUMBER: optionalString,
+  // Space host, e.g. example.signalwire.com (a pasted https:// URL is accepted)
+  SIGNALWIRE_SPACE_URL: optionalString.transform((v) =>
+    v?.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase(),
+  ),
+  // Caller ID for outbound calls: a number owned in SignalWire, in E.164
+  SIGNALWIRE_PHONE_NUMBER: optionalString.refine(
+    (v) => v === undefined || /^\+[1-9]\d{7,14}$/.test(v),
+    'SIGNALWIRE_PHONE_NUMBER must be in E.164 format, e.g. +12025550123',
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

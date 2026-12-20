@@ -31,6 +31,7 @@ export function configureApp(app: NestExpressApplication): void {
     origin: config.get('FRONTEND_URL', { infer: true }),
     credentials: true,
   });
-  app.set('trust proxy', 1);
+  // Trust X-Forwarded-For only from the configured number of proxies.
+  app.set('trust proxy', config.get('TRUST_PROXY', { infer: true }));
   app.enableShutdownHooks();
 }

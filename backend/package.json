@@ -27,7 +27,7 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate",
-    "admin:create": "npm run build && node dist/cli/create-admin.js"
+    "admin:create": "tsc -p tsconfig.build.json --outDir dist-cli && node dist-cli/cli/create-admin.js"
   },
   "dependencies": {
     "@nestjs/authentication": "^1.0.0",

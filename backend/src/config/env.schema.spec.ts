@@ -39,6 +39,22 @@ describe('envSchema', () => {
     expect(env.SIGNALWIRE_TOKEN).toBeUndefined();
   });
 
+  it('reduces SIGNALWIRE_SPACE_URL to its host', () => {
+    const env = envSchema.parse({ ...base, SIGNALWIRE_SPACE_URL: 'https://Example.SignalWire.com/dashboard' });
+    expect(env.SIGNALWIRE_SPACE_URL).toBe('example.signalwire.com');
+    expect(envSchema.parse({ ...base, SIGNALWIRE_SPACE_URL: 'x.signalwire.com' }).SIGNALWIRE_SPACE_URL).toBe(
+      'x.signalwire.com',
+    );
+  });
+
+  it('requires SIGNALWIRE_PHONE_NUMBER in E.164 when set', () => {
+    expect(envSchema.safeParse({ ...base, SIGNALWIRE_PHONE_NUMBER: '(202) 555-0123' }).success).toBe(false);
+    expect(envSchema.parse({ ...base, SIGNALWIRE_PHONE_NUMBER: '+12025550123' }).SIGNALWIRE_PHONE_NUMBER).toBe(
+      '+12025550123',
+    );
+    expect(envSchema.parse({ ...base, SIGNALWIRE_PHONE_NUMBER: '' }).SIGNALWIRE_PHONE_NUMBER).toBeUndefined();
+  });
+
   it('rejects a JWT_SECRET under 32 bytes', () => {
     const r = envSchema.safeParse({ ...base, JWT_SECRET: 'x'.repeat(31) });
     expect(r.success).toBe(false);

@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { FRONTEND, PASSWORD, createTestApp, http, login, refreshCookieFrom, resetDatabase, seedCompany } from './helpers.js';
+import { FRONTEND, PASSWORD, createTestApp, http, login, resetThrottling, refreshCookieFrom, resetDatabase, seedCompany } from './helpers.js';
 
 describe('Authentication (e2e)', () => {
   let app: NestExpressApplication;
@@ -12,6 +12,7 @@ describe('Authentication (e2e)', () => {
   });
 
   beforeEach(async () => {
+    resetThrottling(app);
     await resetDatabase(prisma);
     await seedCompany(prisma, 'acme', [
       { email: 'admin@acme.test', role: 'ADMIN' },
@@ -68,6 +69,13 @@ describe('Authentication (e2e)', () => {
     it('validates the body', async () => {
       const res = await http(app).post('/api/auth/login').set('Origin', FRONTEND).send({ email: '' }).expect(400);
       expect(res.body.message).toEqual(expect.arrayContaining([expect.stringContaining('email')]));
+    });
+
+    it('rate-limits sign-in attempts (brute-force protection)', async () => {
+      const attempt = () =>
+        http(app).post('/api/auth/login').set('Origin', FRONTEND).send({ email: 'admin@acme.test', password: 'guess-1234567' });
+      for (let i = 0; i < 10; i++) await attempt().expect(401);
+      await attempt().expect(429);
     });
 
     it('records the sign-in in the audit log', async () => {

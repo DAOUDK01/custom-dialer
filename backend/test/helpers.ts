@@ -1,11 +1,14 @@
 import { PasswordHasher } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage, type ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
+import type { AuthUser } from '../src/auth/auth.types.js';
 import { PrismaService } from '../src/database/prisma.service.js';
+import { TelephonyProvider, type BrowserCallCredential } from '../src/telephony/telephony.provider.js';
 
 export const FRONTEND = 'http://localhost:3000';
 /** Test-only password, created fresh in the test database for each run. */
@@ -14,11 +17,38 @@ export const PASSWORD = 'correct-horse-battery-1';
 /** Cheap hashing in tests: the production cost takes ~0.3 s per hash. */
 const fastHasher = new PasswordHasher({ logN: 10 });
 
-export async function createTestApp(): Promise<NestExpressApplication> {
+/**
+ * Stand-in for SignalWire. Every suite uses it, so tests never reach the real
+ * telephony account even though backend/.env holds live credentials.
+ */
+export class FakeTelephonyProvider extends TelephonyProvider {
+  configured = true;
+  caller: string | null = '+12025550123';
+  failWith: Error | null = null;
+  readonly issuedFor: string[] = [];
+
+  isConfigured(): boolean {
+    return this.configured;
+  }
+
+  callerId(): string | null {
+    return this.caller;
+  }
+
+  async createBrowserCredential(user: AuthUser): Promise<BrowserCallCredential> {
+    if (this.failWith) throw this.failWith;
+    this.issuedFor.push(user.id);
+    return { token: `fake-sat-${user.id}`, expiresAt: Date.now() + 3_600_000 };
+  }
+}
+
+export async function createTestApp(telephony: TelephonyProvider = new FakeTelephonyProvider()): Promise<NestExpressApplication> {
   process.env.FRONTEND_URL = FRONTEND;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PasswordHasher)
     .useValue(fastHasher)
+    .overrideProvider(TelephonyProvider)
+    .useValue(telephony)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
@@ -29,6 +59,16 @@ export async function createTestApp(): Promise<NestExpressApplication> {
 
 export function http(app: NestExpressApplication) {
   return request(app.getHttpServer() as App);
+}
+
+/**
+ * Clears rate-limit counters. Suites sign in far more than 10 times a minute
+ * from one address; the limit itself is covered by its own test.
+ */
+export function resetThrottling(app: NestExpressApplication): void {
+  // Clears both the records and the hit timestamps (clearing `storage` alone
+  // leaves the hit counts in place); the sweep restarts on the next hit.
+  app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
 }
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {

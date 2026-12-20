@@ -1,6 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AuthenticationContext } from '@nestjs/authentication';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { FRONTEND, PASSWORD, createTestApp, http, login, resetDatabase, seedCompany } from './helpers.js';
+import { UsersService } from '../src/users/users.service.js';
+import { FRONTEND, PASSWORD, createTestApp, http, login, resetThrottling, resetDatabase, seedCompany } from './helpers.js';
 
 describe('User & agent management (e2e)', () => {
   let app: NestExpressApplication;
@@ -18,6 +20,7 @@ describe('User & agent management (e2e)', () => {
   });
 
   beforeEach(async () => {
+    resetThrottling(app);
     await resetDatabase(prisma);
     acme = await seedCompany(prisma, 'acme', [
       { email: 'admin@acme.test', role: 'ADMIN' },
@@ -167,7 +170,35 @@ describe('User & agent management (e2e)', () => {
           .send({ role: 'AGENT' }),
       ]);
 
-      expect([a.status, b.status].sort()).toEqual([200, 400]);
+      // The loser is refused either by the policy (its admin role was already
+      // gone when its request arrived: 403) or by the last-admin lock (400).
+      const statuses = [a.status, b.status].sort((x, y) => x - y);
+      expect(statuses[0]).toBe(200);
+      expect([400, 403]).toContain(statuses[1]);
+      const admins = await prisma.user.count({ where: { companyId: acme.company.id, role: 'ADMIN', isActive: true } });
+      expect(admins).toBe(1);
+    });
+
+    it('the last-admin lock holds when both demotions pass authorization at once', async () => {
+      const boss2 = await prisma.user.create({
+        data: { companyId: acme.company.id, email: 'boss2@acme.test', passwordHash: 'x', role: 'ADMIN', firstName: 'B', lastName: '2' },
+      });
+      const boss1 = acme.users[0];
+      const users = app.get(UsersService);
+      const context = app.get(AuthenticationContext);
+      const as = (u: typeof boss1) => ({
+        user: { id: u.id, companyId: u.companyId, role: u.role, email: u.email, firstName: u.firstName, lastName: u.lastName },
+      });
+      const meta = { ipAddress: null, userAgent: null };
+
+      const results = await Promise.allSettled([
+        context.run(as(boss1), () => users.update(boss2.id, { role: 'AGENT' }, meta)),
+        context.run(as(boss2), () => users.update(boss1.id, { role: 'AGENT' }, meta)),
+      ]);
+
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+      expect(rejected.reason.message).toBe('The company must keep at least one active admin');
       const admins = await prisma.user.count({ where: { companyId: acme.company.id, role: 'ADMIN', isActive: true } });
       expect(admins).toBe(1);
     });

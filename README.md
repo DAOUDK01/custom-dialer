@@ -4,10 +4,17 @@ A custom CRM and web-based US dialer for a small sales team (1 admin + 4 agents
 initially), built as a **modular monolith**: one NestJS API, one Next.js web
 app, PostgreSQL as the system of record, Redis for background jobs.
 
-> **Status: Phase 1 (Foundation).** Both apps run, the API exposes health
-> checks, and the Prisma/PostgreSQL integration is wired up. There are no
-> business features yet: no login, CRM or calling. Telephony is **not**
-> implemented, and nothing here makes real calls.
+> **Status: Phase 2 (auth) done, basic browser calling added early.** Sign-in,
+> admin/agent roles and agent management work. The **Dialer** page places real
+> calls to US numbers through SignalWire (Browser SDK v4): the API mints a
+> short-lived per-user token (`POST /api/telephony/token`); SignalWire
+> credentials never reach the browser. Not built yet: CRM (contacts, leads),
+> call logging and dispositions, inbound calls.
+>
+> Calling needs `SIGNALWIRE_PROJECT_ID`, `SIGNALWIRE_TOKEN`,
+> `SIGNALWIRE_SPACE_URL` and, for caller ID, `SIGNALWIRE_PHONE_NUMBER` (a
+> number bought in SignalWire, E.164) in `backend/.env`. On a SignalWire trial
+> account, calls only reach numbers verified in the SignalWire dashboard.
 
 ## Repository layout
 
