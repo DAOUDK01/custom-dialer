@@ -16,3 +16,12 @@ describe("time helpers", () => {
     expect(isCallingTime("America/Los_Angeles", w, at)).toBe(false);
   });
 });
+
+describe("zone names", () => {
+  it("labels Pakistan time PKT", async () => {
+    const { clockIn, dateTimeIn } = await import("./time");
+    expect(clockIn("Asia/Karachi", "2026-01-15T15:00:00Z")).toBe("8:00 PM PKT");
+    expect(dateTimeIn("Asia/Karachi", "2026-01-15T15:00:00Z")).toBe("Thu, Jan 15, 8:00 PM PKT");
+    expect(clockIn("America/New_York", "2026-01-15T15:00:00Z")).toBe("10:00 AM EST");
+  });
+});

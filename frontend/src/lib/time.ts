@@ -21,16 +21,22 @@ export function timezoneLabel(tz: string): string {
   return TIMEZONE_OPTIONS.find((t) => t.value === tz)?.label ?? tz;
 }
 
+/** Browsers name Pakistan's zone "GMT+5"; the team knows it as PKT. */
+function withZoneName(tz: string, text: string): string {
+  return tz === "Asia/Karachi" ? text.replace(/GMT\+5$/, "PKT") : text;
+}
+
 /** "10:32 AM CST" in the given zone. */
 export function clockIn(tz: string, at: Date | string = new Date()): string {
-  return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(
+  const text = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(
     typeof at === "string" ? new Date(at) : at,
   );
+  return withZoneName(tz, text);
 }
 
 /** "Thu, Jan 15, 10:00 AM EST" in the given zone. */
 export function dateTimeIn(tz: string, at: Date | string): string {
-  return new Intl.DateTimeFormat("en-US", {
+  const text = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
     weekday: "short",
     month: "short",
@@ -39,6 +45,7 @@ export function dateTimeIn(tz: string, at: Date | string): string {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(typeof at === "string" ? new Date(at) : at);
+  return withZoneName(tz, text);
 }
 
 /** "Jan 15, 2026" for a date-only value ("2026-01-15T00:00:00.000Z"). */

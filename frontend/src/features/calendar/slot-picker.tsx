@@ -105,7 +105,7 @@ export function SlotPicker({
                         )}
                       >
                         {clockIn(prospectTz, s.startsAt)}
-                        <span className="ml-1 opacity-70">({clockIn(PAKISTAN_TZ, s.startsAt)} PKT)</span>
+                        <span className="ml-1 opacity-70">({clockIn(PAKISTAN_TZ, s.startsAt)})</span>
                       </button>
                     ))}
                   </div>

@@ -108,7 +108,7 @@ export function LeadScreen({ leadId }: { leadId: string }) {
             {c && <span>{c.name}</span>}
             <span className={cn("inline-flex items-center gap-1", callingTime ? "text-emerald-700" : "text-amber-700")}>
               <Clock className="size-3.5" aria-hidden />
-              {clockIn(l.timezone)} prospect time ({timezoneLabel(l.timezone)}) · {clockIn(PAKISTAN_TZ)} PKT
+              {clockIn(l.timezone)} prospect time ({timezoneLabel(l.timezone)}) · {clockIn(PAKISTAN_TZ)}
               {!callingTime && " · outside calling hours"}
             </span>
             {l.nextFollowUpAt && (
