@@ -59,7 +59,7 @@ export function LeadsWorkspace({ title, defaultView }: { title: string; defaultV
               <Button variant="outline" nativeButton={false} render={<Link href="/leads/new" />}>
                 <Plus aria-hidden /> Lead
               </Button>
-              <Button nativeButton={false} render={<Link href="/leads/import" />}>
+              <Button nativeButton={false} render={<Link href={campaignId ? `/leads/import?campaignId=${campaignId}` : "/leads/import"} />}>
                 <Upload aria-hidden /> Import
               </Button>
             </>

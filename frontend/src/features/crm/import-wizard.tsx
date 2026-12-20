@@ -50,7 +50,8 @@ function Pick({
  * check (dry run) → import. The file is parsed in the browser; only the
  * mapped rows are sent to the API.
  */
-export function ImportWizard() {
+/** `initialCampaignId`: the campaign picked on Lead Lists, preselected here. */
+export function ImportWizard({ initialCampaignId = "" }: { initialCampaignId?: string }) {
   const campaigns = useCampaigns();
   const assignees = useAssignees();
   const saveFields = useSaveFields();
@@ -59,7 +60,7 @@ export function ImportWizard() {
   const [fileName, setFileName] = useState("");
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [parsing, setParsing] = useState(false);
-  const [campaignId, setCampaignId] = useState("");
+  const [campaignId, setCampaignId] = useState(initialCampaignId);
   const [mappings, setMappings] = useState<Mapping[]>([]);
   const [batchName, setBatchName] = useState("");
   const [listDate, setListDate] = useState(todayIso());
@@ -203,7 +204,7 @@ export function ImportWizard() {
               <FieldLabel>Campaign</FieldLabel>
               <Pick
                 label="Campaign"
-                value={campaignId}
+                value={campaign ? campaignId : ""}
                 onChange={onCampaign}
                 items={[{ value: "", label: "Choose a campaign…" }, ...(campaigns.data ?? []).map((c) => ({ value: c.id, label: c.name }))]}
               />
