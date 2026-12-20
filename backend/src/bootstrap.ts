@@ -2,8 +2,14 @@ import { ConsoleLogger, StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import * as helmetModule from 'helmet';
 import type { Env } from './config/env.schema.js';
+
+// helmet ships only a default export. Vercel compiles with its own settings,
+// where a default import resolves to the module object, so read it explicitly.
+type Helmet = typeof import('helmet').default;
+const helmet: Helmet =
+  (helmetModule as unknown as { default?: Helmet }).default ?? (helmetModule as unknown as Helmet);
 
 /**
  * HTTP-level setup shared by main.ts and the e2e tests, so tests exercise the

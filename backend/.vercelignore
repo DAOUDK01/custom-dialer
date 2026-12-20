@@ -1,0 +1,11 @@
+# Never upload local secrets or build leftovers to Vercel.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+dist-cli
+coverage
+src/generated
+.claude
+.agents
