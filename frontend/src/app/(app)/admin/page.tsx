@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUsers } from "@/features/agents/api";
 import { useCurrentUser } from "@/features/auth/auth-provider";
+import { DashboardOverview } from "@/features/reports/overview";
 import { SystemStatus } from "@/features/system/system-status";
 
 function Stat({ label, value, icon: Icon }: { label: string; value: number | undefined; icon: typeof Users }) {
@@ -33,11 +34,13 @@ export default function AdminOverviewPage() {
 
   return (
     <RoleGate role="ADMIN">
-      <div className="mx-auto max-w-6xl space-y-8">
+      <div className="mx-auto max-w-7xl space-y-8">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome, {me.firstName}</h1>
           <p className="text-sm text-muted-foreground">{me.company.name}</p>
         </header>
+
+        <DashboardOverview showTeam />
 
         <section aria-label="Team" className="grid gap-4 sm:grid-cols-3">
           <Stat label="Active agents" value={activeAgents} icon={UserCheck} />

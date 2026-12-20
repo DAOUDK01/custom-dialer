@@ -23,6 +23,39 @@ export abstract class TelephonyProvider {
 
   /** Mints a browser calling credential for this user. */
   abstract createBrowserCredential(user: AuthUser): Promise<BrowserCallCredential>;
+
+  /** Numbers available to buy (US local numbers). */
+  abstract searchNumbers(query: NumberSearch): Promise<AvailableNumber[]>;
+
+  /** Buys a number found by searchNumbers. Charges the provider account. */
+  abstract purchaseNumber(number: string): Promise<OwnedNumber>;
+
+  /** Gives a number back to the provider (stops its monthly rental). */
+  abstract releaseNumber(providerId: string): Promise<void>;
+
+  /** Numbers the provider account already owns (to import them). */
+  abstract listOwnedNumbers(): Promise<OwnedNumber[]>;
+}
+
+export interface NumberSearch {
+  areaCode?: string;
+  region?: string;
+  contains?: string;
+  limit: number;
+}
+
+export interface AvailableNumber {
+  /** E.164 */
+  number: string;
+  locality: string | null;
+  region: string | null;
+}
+
+export interface OwnedNumber {
+  providerId: string;
+  /** E.164 */
+  number: string;
+  name: string | null;
 }
 
 /** Thrown when the provider cannot be reached or rejects the request. */

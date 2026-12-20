@@ -41,6 +41,8 @@ model Company {
   status    CompanyStatus @default(ACTIVE)
   /// IANA timezone used for company-wide reporting days.
   timezone  String        @default("America/New_York") @db.VarChar(64)
+  /// Estimated outbound calling rate (USD per started minute), for cost reports.
+  callRatePerMinute Decimal @default(0) @db.Decimal(8, 4)
   createdAt DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @db.Timestamptz(3)
 
@@ -50,6 +52,9 @@ model Company {
   calls     Call[]
   scripts   Script[]
   tasks     Task[]
+  phoneNumbers PhoneNumber[]
+  closers      Closer[]
+  appointments Appointment[]
   auditLogs AuditLog[]
 
   @@map("companies")
@@ -112,6 +117,7 @@ model User {
   managedTeams  Team[]         @relation("TeamManager")
   agentProfile  AgentProfile?
   refreshTokens RefreshToken[]
+  phoneNumberAssignments PhoneNumberAssignment[]
 
   /// Target of composite foreign keys from tenant-owned child tables.
   @@unique([id, companyId])
@@ -401,6 +407,7 @@ model Lead {
   notes        LeadNote[]
   calls        Call[]
   tasks        Task[]
+  appointments Appointment[]
 
   @@unique([id, companyId])
   @@index([companyId, campaignId, listDate])
@@ -488,6 +495,7 @@ model Call {
   @@index([companyId, startedAt])
   @@index([companyId, userId, startedAt])
   @@index([leadId, startedAt])
+  @@index([companyId, fromNumber, startedAt])
   @@map("calls")
 }
 
@@ -593,4 +601,118 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+// ─── Phone numbers ──────────────────────────────────────────────────────────
+
+enum PhoneNumberStatus {
+  ACTIVE
+  /// Given back to the provider; kept for call history.
+  RELEASED
+}
+
+/// A caller-ID number the company owns at the telephony provider.
+model PhoneNumber {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  companyId     String            @db.Uuid
+  /// E.164
+  number        String            @db.VarChar(20)
+  /// The provider's id for the number (needed to release it).
+  providerId    String?           @db.VarChar(120)
+  label         String?           @db.VarChar(80)
+  locality      String?           @db.VarChar(80)
+  region        String?           @db.VarChar(40)
+  status        PhoneNumberStatus @default(ACTIVE)
+  /// Monthly rental in USD, as entered from the provider's price list.
+  monthlyCost   Decimal           @default(0) @db.Decimal(8, 2)
+  purchasedById String?           @db.Uuid
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  releasedAt    DateTime?         @db.Timestamptz(3)
+
+  company     Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  assignments PhoneNumberAssignment[]
+
+  @@unique([id, companyId])
+  @@unique([companyId, number])
+  @@map("phone_numbers")
+}
+
+/// Which users may call from which number (a number can be shared).
+model PhoneNumberAssignment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  companyId     String   @db.Uuid
+  phoneNumberId String   @db.Uuid
+  userId        String   @db.Uuid
+  assignedById  String?  @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  phoneNumber PhoneNumber @relation(fields: [phoneNumberId, companyId], references: [id, companyId], onDelete: Cascade)
+  user        User        @relation(fields: [userId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@unique([phoneNumberId, userId])
+  @@index([userId])
+  @@map("phone_number_assignments")
+}
+
+// ─── Calendar ───────────────────────────────────────────────────────────────
+
+/// Someone prospects are booked with (closer / account executive).
+model Closer {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  companyId      String   @db.Uuid
+  name           String   @db.VarChar(120)
+  email          String?  @db.VarChar(254)
+  /// Optional app user, who then sees and gets notified of their bookings.
+  userId         String?  @db.Uuid
+  /// IANA zone the weekly hours are in.
+  timezone       String   @default("America/New_York") @db.VarChar(64)
+  /// [{ day: 1-7 (Mon-Sun), start: "HH:MM", end: "HH:MM" }]
+  weeklyHours    Json     @default("[]")
+  meetingMinutes Int      @default(30)
+  bufferMinutes  Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@unique([id, companyId])
+  @@map("closers")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+/// A meeting with a prospect; always tied to a lead. Overlapping SCHEDULED
+/// appointments for one closer are rejected by an exclusion constraint.
+model Appointment {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  companyId        String            @db.Uuid
+  leadId           String            @db.Uuid
+  closerId         String            @db.Uuid
+  bookedById       String?           @db.Uuid
+  startsAt         DateTime          @db.Timestamptz(3)
+  endsAt           DateTime          @db.Timestamptz(3)
+  prospectTimezone String            @db.VarChar(64)
+  status           AppointmentStatus @default(SCHEDULED)
+  notes            String?           @db.VarChar(5000)
+  meetingUrl       String?           @db.VarChar(500)
+  cancelReason     String?           @db.VarChar(500)
+  rescheduledCount Int               @default(0)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  lead    Lead    @relation(fields: [leadId, companyId], references: [id, companyId], onDelete: Cascade)
+  closer  Closer  @relation(fields: [closerId, companyId], references: [id, companyId], onDelete: Restrict)
+
+  @@index([companyId, startsAt])
+  @@index([closerId, startsAt])
+  @@index([leadId])
+  @@map("appointments")
 }

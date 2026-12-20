@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { SignalWireProvider } from './signalwire.provider.js';
-import { PhoneNumbersMineController, TelephonyController } from './telephony.controller.js';
+import { TelephonyController } from './telephony.controller.js';
 import { TelephonyProvider } from './telephony.provider.js';
 
 @Module({
-  controllers: [TelephonyController, PhoneNumbersMineController],
+  controllers: [TelephonyController],
   providers: [{ provide: TelephonyProvider, useClass: SignalWireProvider }],
   exports: [TelephonyProvider],
 })

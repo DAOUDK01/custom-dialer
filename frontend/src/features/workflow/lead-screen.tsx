@@ -11,6 +11,7 @@ import { useCampaign, useLead, useUpdateLead } from "@/features/crm/api";
 import { StagePicker } from "@/features/crm/stage-picker";
 import { clockIn, isCallingTime, PAKISTAN_TZ, timezoneLabel } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { LeadAppointments } from "@/features/calendar/lead-appointments";
 import { ActivityTab } from "./activity-tab";
 import { AfterCallPanel } from "./after-call-panel";
 import { fetchQueue } from "./api";
@@ -30,7 +31,7 @@ const SESSION_KEYS = ["session", "campaignId", "year", "month", "week"] as const
  * The SDR's working screen for one lead: details, dialer, script and notes
  * (tab 1), history (tab 2), follow-ups, tasks and appointments (tab 3).
  */
-export function LeadScreen({ leadId, appointments }: { leadId: string; appointments?: React.ReactNode }) {
+export function LeadScreen({ leadId }: { leadId: string }) {
   const params = useSearchParams();
   const router = useRouter();
   const lead = useLead(leadId);
@@ -182,7 +183,9 @@ export function LeadScreen({ leadId, appointments }: { leadId: string; appointme
       )}
       {tab === "tasks" && (
         <div role="tabpanel">
-          <TasksTab leadId={l.id}>{appointments}</TasksTab>
+          <TasksTab leadId={l.id}>
+            <LeadAppointments lead={l} />
+          </TasksTab>
         </div>
       )}
 

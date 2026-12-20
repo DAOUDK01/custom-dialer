@@ -7,6 +7,7 @@ import type { RequestMeta } from '../common/request-meta.js';
 import { isWithinCallingHours } from '../common/timezones.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { LeadsService, periodRange } from '../leads/leads.service.js';
+import { PhoneNumbersService } from '../phone-numbers/phone-numbers.service.js';
 import { FollowUpsService } from '../tasks/follow-ups.service.js';
 import type { CallEventInput, DispositionInput, ListCallsQuery, QueueQuery, StartCallInput } from './calls.schemas.js';
 
@@ -48,10 +49,12 @@ export class CallsService {
     private readonly leads: LeadsService,
     private readonly followUps: FollowUpsService,
     private readonly audit: AuditService,
+    private readonly phoneNumbers: PhoneNumbersService,
   ) {}
 
   async start(input: StartCallInput) {
     const actor = this.access.actor();
+    if (input.fromNumber) await this.phoneNumbers.assertCanCallFrom(actor, input.fromNumber);
     let campaignId: string | null = null;
     if (input.leadId) {
       const lead = await this.leads.findVisible(input.leadId, actor);

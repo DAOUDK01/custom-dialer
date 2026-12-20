@@ -2,7 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../auth/auth.types.js';
 import type { Env } from '../config/env.schema.js';
-import { TelephonyProvider, TelephonyUnavailableError, type BrowserCallCredential } from './telephony.provider.js';
+import {
+  TelephonyProvider,
+  TelephonyUnavailableError,
+  type AvailableNumber,
+  type BrowserCallCredential,
+  type NumberSearch,
+  type OwnedNumber,
+} from './telephony.provider.js';
 
 /** Lifetime of a browser token; the web app renews it before it runs out. */
 export const BROWSER_TOKEN_TTL_SECONDS = 60 * 60;
@@ -83,6 +90,75 @@ export class SignalWireProvider extends TelephonyProvider {
     }
     return { token: body.token, expiresAt: expireAt * 1000 };
   }
+
+  /* ─── Phone numbers (Relay REST API: /api/relay/rest/phone_numbers) ───── */
+
+  async searchNumbers(query: NumberSearch): Promise<AvailableNumber[]> {
+    const params = new URLSearchParams({ number_type: 'local', max_results: String(query.limit) });
+    if (query.areaCode) params.set('areacode', query.areaCode);
+    if (query.region) params.set('region', query.region);
+    if (query.contains) params.set('contains', query.contains);
+    const body = await this.relay<{ data?: Record<string, unknown>[] }>('GET', `/phone_numbers/search?${params.toString()}`);
+    return (body.data ?? [])
+      .map((n) => ({
+        number: str(n.e164) ?? str(n.number) ?? '',
+        locality: str(n.rate_center) ?? str(n.locality),
+        region: str(n.region),
+      }))
+      .filter((n) => n.number.startsWith('+'));
+  }
+
+  async purchaseNumber(number: string): Promise<OwnedNumber> {
+    const n = await this.relay<Record<string, unknown>>('POST', '/phone_numbers', { number });
+    const providerId = str(n.id);
+    if (!providerId) throw new TelephonyUnavailableError('SignalWire did not confirm the purchase');
+    return { providerId, number: str(n.number) ?? number, name: str(n.name) };
+  }
+
+  async releaseNumber(providerId: string): Promise<void> {
+    await this.relay('DELETE', `/phone_numbers/${encodeURIComponent(providerId)}`);
+  }
+
+  async listOwnedNumbers(): Promise<OwnedNumber[]> {
+    const body = await this.relay<{ data?: Record<string, unknown>[] }>('GET', '/phone_numbers?page_size=1000');
+    return (body.data ?? []).flatMap((n) => {
+      const providerId = str(n.id);
+      const number = str(n.number);
+      return providerId && number ? [{ providerId, number, name: str(n.name) }] : [];
+    });
+  }
+
+  private async relay<T>(method: string, path: string, json?: unknown): Promise<T> {
+    if (!this.isConfigured()) throw new TelephonyUnavailableError('SignalWire is not configured');
+    let res: Response;
+    try {
+      res = await fetch(`https://${this.host}/api/relay/rest${path}`, {
+        method,
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${this.projectId}:${this.apiToken}`).toString('base64')}`,
+          Accept: 'application/json',
+          ...(json !== undefined && { 'Content-Type': 'application/json' }),
+        },
+        body: json === undefined ? undefined : JSON.stringify(json),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new TelephonyUnavailableError('SignalWire could not be reached', { cause: error });
+    }
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 300);
+      this.logger.error(`SignalWire ${method} ${path.split('?')[0]} failed: HTTP ${res.status} ${detail}`);
+      throw new TelephonyUnavailableError(
+        res.status === 401 ? 'SignalWire rejected the project credentials' : `SignalWire returned HTTP ${res.status}`,
+      );
+    }
+    if (res.status === 204) return undefined as T;
+    return (await res.json().catch(() => ({}))) as T;
+  }
+}
+
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v !== '' ? v : null;
 }
 
 /** Stable, tenant-safe SignalWire subscriber reference for an app user. */

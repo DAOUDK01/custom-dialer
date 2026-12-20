@@ -5,6 +5,7 @@ import Link from "next/link";
 import { RoleGate } from "@/components/role-gate";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCurrentUser } from "@/features/auth/auth-provider";
+import { DashboardOverview } from "@/features/reports/overview";
 
 export default function AgentDashboardPage() {
   const me = useCurrentUser();
@@ -12,11 +13,13 @@ export default function AgentDashboardPage() {
 
   return (
     <RoleGate role={["AGENT", "MANAGER"]}>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Hello, {me.firstName}</h1>
           <p className="text-sm text-muted-foreground">{me.company.name}</p>
         </header>
+
+        <DashboardOverview showTeam={me.role === "MANAGER"} />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Card>
@@ -30,7 +33,7 @@ export default function AgentDashboardPage() {
                 <Link href="/dialer" className="font-medium text-indigo-600 underline-offset-2 hover:underline">
                   Dialer
                 </Link>
-                . Lead lists and call outcomes arrive in the next phases.
+                , or work your callbacks and leads from a calling session.
               </CardDescription>
             </CardHeader>
           </Card>

@@ -1,10 +1,13 @@
 "use client";
 
 import {
+  BarChart3,
   Building2,
+  CalendarDays,
   FileText,
   Grid3x3,
   ListTodo,
+  Phone,
   Kanban,
   LayoutDashboard,
   LogOut,
@@ -47,8 +50,11 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
     { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/calendar", label: "Calendar", icon: CalendarDays },
     { href: "/scripts", label: "Scripts", icon: FileText },
     { href: "/teams", label: "Teams", icon: Network },
+    { href: "/phone-numbers", label: "Phone Numbers", icon: Phone },
+    { href: "/reports", label: "Reports", icon: BarChart3 },
     { href: "/admin/agents", label: "Users", icon: Users },
     { href: "/settings", label: "Settings", icon: Settings },
   ],
@@ -58,8 +64,11 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
     { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/calendar", label: "Calendar", icon: CalendarDays },
     { href: "/scripts", label: "Scripts", icon: FileText },
     { href: "/teams", label: "Teams", icon: Network },
+    { href: "/phone-numbers", label: "Phone Numbers", icon: Phone },
+    { href: "/reports", label: "Reports", icon: BarChart3 },
     { href: "/settings", label: "Settings", icon: Settings },
   ],
   AGENT: [
@@ -68,6 +77,7 @@ const NAV: Record<UserRole, NavItem[]> = {
     { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
     { href: "/tasks", label: "Tasks", icon: ListTodo },
+    { href: "/calendar", label: "Calendar", icon: CalendarDays },
     { href: "/scripts", label: "Scripts", icon: FileText },
   ],
 };

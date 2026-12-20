@@ -4,17 +4,30 @@ A custom CRM and web-based US dialer for a small sales team (1 admin + 4 agents
 initially), built as a **modular monolith**: one NestJS API, one Next.js web
 app, PostgreSQL as the system of record, Redis for background jobs.
 
-> **Status: Phase 2 (auth) done, basic browser calling added early.** Sign-in,
-> admin/agent roles and agent management work. The **Dialer** page places real
-> calls to US numbers through SignalWire (Browser SDK v4): the API mints a
-> short-lived per-user token (`POST /api/telephony/token`); SignalWire
-> credentials never reach the browser. Not built yet: CRM (contacts, leads),
-> call logging and dispositions, inbound calls.
->
-> Calling needs `SIGNALWIRE_PROJECT_ID`, `SIGNALWIRE_TOKEN`,
-> `SIGNALWIRE_SPACE_URL` and, for caller ID, `SIGNALWIRE_PHONE_NUMBER` (a
-> number bought in SignalWire, E.164) in `backend/.env`. On a SignalWire trial
-> account, calls only reach numbers verified in the SignalWire dashboard.
+> **Status: SDR calling CRM built (CRM phases 1–7).** Calling needs
+> `SIGNALWIRE_PROJECT_ID`, `SIGNALWIRE_TOKEN`, `SIGNALWIRE_SPACE_URL` and, for
+> the company caller ID, `SIGNALWIRE_PHONE_NUMBER` (E.164) in `backend/.env`.
+> SignalWire credentials never reach the browser: the API mints a short-lived
+> per-user token. On a trial account, calls only reach verified numbers.
+
+## What it does
+
+| Area | Summary |
+|---|---|
+| Roles | **Admin**, **Manager** (leads teams; per-manager permissions such as importing leads, buying or assigning numbers, managing scripts and tasks), **SDR** (shown as "SDR", stored as `AGENT`). Managers see their teams' people and leads; SDRs see the leads assigned to them. |
+| Lead lists | CSV/Excel import with preview, column mapping, custom fields, duplicate detection (by phone, company-wide), campaign + time zone, single or round-robin assignment; organised by year → month → week ("January — Week 1"). |
+| Views | Spreadsheet view (editable cells, custom columns, filters, sorting, bulk actions, show/hide columns) and Kanban board (drag and drop, configurable cards). Both edit the same data. |
+| Stages | Per-campaign pipeline stages with colours and a meaning (open / booked / won / lost / do-not-contact). |
+| Calling | Lead screen with three tabs (lead & calling, activity, tasks & appointments): dialer with outbound-number choice, mute, hold, keypad, timer; script and objection handling; quick notes; editable contact and decision-maker details. Every call is logged. |
+| After the call | Outcome (10 options) → stage → none / callback at the prospect's local time / task → **Save & next lead** from the queue. |
+| Queue | Due and overdue callbacks first, then new leads, then retries; only within the campaign's calling hours in the prospect's time zone; do-not-contact and closed leads are skipped. |
+| Time zones | US Eastern/Central/Mountain/Pacific plus exceptions (Arizona, Hawaii, Alaska, split states) and Pakistan. Callbacks are entered in prospect time and stored as instants (DST handled); every reminder shows prospect time and PKT. |
+| Tasks | Personal, team and admin-assigned tasks; priority, deadline, reminder, checklist, daily/weekly/monthly recurrence; Today / Upcoming / Overdue / My / Team / Completed views. Reminders are in-app notifications, toasts and optional desktop alerts. |
+| Phone numbers | Search and buy local numbers through SignalWire, import owned numbers, assign them to SDRs (a number can be shared), see who is on a call now, usage, talk time and estimated cost; release numbers (history is kept). SDRs without an assigned number keep using the company line. |
+| Calendar | Closers with weekly hours, free-slot booking from the lead screen, reschedule and cancel, prospect time zone; double bookings are blocked by a database exclusion constraint. Google Calendar sync is not built yet (needs OAuth credentials). |
+| Dashboards | SDR (own numbers vs. daily target), manager (team), admin (company + phone costs); today / week / month; Reports page with CSV export. |
+
+Not built: Google Calendar sync, call recording, inbound calls, subscription billing.
 
 ## Repository layout
 

@@ -8,7 +8,13 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
 import type { AuthUser } from '../src/auth/auth.types.js';
 import { PrismaService } from '../src/database/prisma.service.js';
-import { TelephonyProvider, type BrowserCallCredential } from '../src/telephony/telephony.provider.js';
+import {
+  TelephonyProvider,
+  type AvailableNumber,
+  type BrowserCallCredential,
+  type NumberSearch,
+  type OwnedNumber,
+} from '../src/telephony/telephony.provider.js';
 
 export const FRONTEND = 'http://localhost:3000';
 /** Test-only password, created fresh in the test database for each run. */
@@ -39,6 +45,29 @@ export class FakeTelephonyProvider extends TelephonyProvider {
     if (this.failWith) throw this.failWith;
     this.issuedFor.push(user.id);
     return { token: `fake-sat-${user.id}`, expiresAt: Date.now() + 3_600_000 };
+  }
+
+  readonly purchased: string[] = [];
+  readonly released: string[] = [];
+  owned: OwnedNumber[] = [];
+
+  async searchNumbers(query: NumberSearch): Promise<AvailableNumber[]> {
+    const area = query.areaCode ?? '212';
+    return Array.from({ length: Math.min(query.limit, 3) }, (_, i) => ({ number: `+1${area}555010${i}`, locality: 'Test City', region: 'NY' }));
+  }
+
+  async purchaseNumber(number: string): Promise<OwnedNumber> {
+    if (this.failWith) throw this.failWith;
+    this.purchased.push(number);
+    return { providerId: `PN-${number}`, number, name: null };
+  }
+
+  async releaseNumber(providerId: string): Promise<void> {
+    this.released.push(providerId);
+  }
+
+  async listOwnedNumbers(): Promise<OwnedNumber[]> {
+    return this.owned;
   }
 }
 
@@ -74,7 +103,7 @@ export function resetThrottling(app: NestExpressApplication): void {
 
 export async function resetDatabase(prisma: PrismaService): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE audit_logs, refresh_tokens, agent_profiles, notifications, tasks, calls, scripts, lead_notes, lead_stage_changes, leads, lead_batches, lead_fields, pipeline_stages, campaigns, teams, users, companies RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE audit_logs, appointments, closers, refresh_tokens, agent_profiles, phone_number_assignments, phone_numbers, notifications, tasks, calls, scripts, lead_notes, lead_stage_changes, leads, lead_batches, lead_fields, pipeline_stages, campaigns, teams, users, companies RESTART IDENTITY CASCADE',
   );
 }
 

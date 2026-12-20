@@ -44,18 +44,3 @@ export class TelephonyController {
   }
 }
 
-/**
- * Numbers the signed-in user may call from. Until numbers are bought and
- * assigned per user, this is the company line configured on the server.
- */
-@Controller('phone-numbers')
-export class PhoneNumbersMineController {
-  constructor(private readonly provider: TelephonyProvider) {}
-
-  @Get('mine')
-  @Can.Anyone()
-  mine() {
-    const number = this.provider.callerId();
-    return number ? [{ number, label: 'Company line' }] : [];
-  }
-}
