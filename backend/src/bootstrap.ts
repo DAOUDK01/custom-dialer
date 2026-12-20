@@ -24,6 +24,8 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(helmet());
   // Reads the httpOnly refresh-token cookie on /api/auth/*.
   app.use(cookieParser());
+  // Lead imports send up to 10,000 parsed sheet rows as JSON in one request.
+  app.useBodyParser('json', { limit: '12mb' });
   // Validates every @Body/@Query/@Param that declares a Zod `schema`.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableCors({

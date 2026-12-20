@@ -12,6 +12,8 @@ import { envSchema, type Env } from './config/env.schema.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthModule } from './health/health.module.js';
 import { TeamsModule } from './teams/teams.module.js';
+import { CampaignsModule } from './campaigns/campaigns.module.js';
+import { LeadsModule } from './leads/leads.module.js';
 import { TelephonyModule } from './telephony/telephony.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -55,6 +57,8 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     TelephonyModule,
     TeamsModule,
+    CampaignsModule,
+    LeadsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

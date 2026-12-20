@@ -1,6 +1,19 @@
 "use client";
 
-import { Building2, Grid3x3, LayoutDashboard, LogOut, Network, PhoneCall, UserRound, Users, type LucideIcon } from "lucide-react";
+import {
+  Building2,
+  Grid3x3,
+  Kanban,
+  LayoutDashboard,
+  LogOut,
+  Network,
+  PhoneCall,
+  Settings,
+  Sheet,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -27,17 +40,25 @@ interface NavItem {
 const NAV: Record<UserRole, NavItem[]> = {
   ADMIN: [
     { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/leads", label: "Lead Lists", icon: Sheet },
+    { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
     { href: "/teams", label: "Teams", icon: Network },
     { href: "/admin/agents", label: "Users", icon: Users },
+    { href: "/settings", label: "Settings", icon: Settings },
   ],
   MANAGER: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/leads", label: "Lead Lists", icon: Sheet },
+    { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
     { href: "/teams", label: "Teams", icon: Network },
+    { href: "/settings", label: "Settings", icon: Settings },
   ],
   AGENT: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/leads", label: "Lead Lists", icon: Sheet },
+    { href: "/opportunities", label: "Opportunities", icon: Kanban },
     { href: "/dialer", label: "Dialer", icon: Grid3x3 },
   ],
 };

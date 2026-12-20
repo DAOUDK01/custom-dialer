@@ -46,6 +46,7 @@ model Company {
 
   users     User[]
   teams     Team[]
+  campaigns Campaign[]
   auditLogs AuditLog[]
 
   @@map("companies")
@@ -103,6 +104,7 @@ model User {
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
 
   company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  assignedLeads Lead[]         @relation("LeadAssignee")
   team          Team?          @relation("TeamMembers", fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
   managedTeams  Team[]         @relation("TeamManager")
   agentProfile  AgentProfile?
@@ -128,6 +130,7 @@ model Team {
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
   manager User?   @relation("TeamManager", fields: [managerId, companyId], references: [id, companyId], onDelete: Restrict)
   members User[]  @relation("TeamMembers")
+  campaigns Campaign[]
 
   @@unique([id, companyId])
   @@unique([companyId, name])
@@ -208,4 +211,226 @@ model AuditLog {
   @@index([companyId, actorUserId])
   @@index([companyId, entityType, entityId])
   @@map("audit_logs")
+}
+
+// ─── CRM: campaigns, stages, leads ──────────────────────────────────────────
+
+/// What a pipeline stage means for reporting (names and colors are free).
+enum StageKind {
+  OPEN
+  /// An appointment is booked.
+  BOOKED
+  WON
+  LOST
+  /// Do not contact: leads here never enter a calling queue.
+  DNC
+}
+
+enum LeadFieldType {
+  TEXT
+  NUMBER
+  DATE
+  EMAIL
+  PHONE
+  URL
+  SELECT
+}
+
+/// Outcome an SDR records after a call.
+enum CallOutcome {
+  NO_ANSWER
+  BUSY
+  VOICEMAIL
+  WRONG_NUMBER
+  GATEKEEPER
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK_REQUESTED
+  APPOINTMENT_BOOKED
+  DO_NOT_CONTACT
+}
+
+/// A calling campaign: its own pipeline stages, lead fields and calling rules.
+model Campaign {
+  id                String   @id @default(uuid(7)) @db.Uuid
+  companyId         String   @db.Uuid
+  name              String   @db.VarChar(120)
+  description       String?  @db.VarChar(500)
+  /// Team that owns it (its manager sees it); null = shared with all managers.
+  teamId            String?  @db.Uuid
+  /// Target timezone, used for leads whose own timezone is unknown.
+  timezone          String   @default("America/New_York") @db.VarChar(64)
+  /// Calling window in the lead's local time, "HH:MM" 24h.
+  callingHoursStart String   @default("09:00") @db.VarChar(5)
+  callingHoursEnd   String   @default("18:00") @db.VarChar(5)
+  /// ISO weekdays (1 = Monday ... 7 = Sunday) on which leads may be called.
+  callingDays       Int[]    @default([1, 2, 3, 4, 5])
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  company Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  team    Team?           @relation(fields: [teamId, companyId], references: [id, companyId], onDelete: Restrict)
+  stages  PipelineStage[]
+  fields  LeadField[]
+  batches LeadBatch[]
+  leads   Lead[]
+
+  @@unique([id, companyId])
+  @@unique([companyId, name])
+  @@index([companyId, isActive])
+  @@map("campaigns")
+}
+
+model PipelineStage {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  companyId  String    @db.Uuid
+  campaignId String    @db.Uuid
+  name       String    @db.VarChar(60)
+  /// Tailwind-style color name (slate, sky, emerald, ...).
+  color      String    @default("slate") @db.VarChar(20)
+  position   Int
+  kind       StageKind @default(OPEN)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+
+  campaign Campaign @relation(fields: [campaignId, companyId], references: [id, companyId], onDelete: Cascade)
+  leads    Lead[]
+
+  @@unique([id, companyId])
+  @@unique([campaignId, name])
+  @@index([campaignId, position])
+  @@map("pipeline_stages")
+}
+
+/// A custom lead column of a campaign; values live in Lead.customFields[key].
+model LeadField {
+  id         String        @id @default(uuid(7)) @db.Uuid
+  companyId  String        @db.Uuid
+  campaignId String        @db.Uuid
+  /// Stable machine key (snake_case), unique per campaign.
+  key        String        @db.VarChar(60)
+  label      String        @db.VarChar(80)
+  type       LeadFieldType @default(TEXT)
+  /// Choices for SELECT fields.
+  options    String[]      @default([])
+  position   Int
+  /// Shown on Kanban cards.
+  showOnCard Boolean       @default(false)
+  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime      @updatedAt @db.Timestamptz(3)
+
+  campaign Campaign @relation(fields: [campaignId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@unique([campaignId, key])
+  @@index([campaignId, position])
+  @@map("lead_fields")
+}
+
+/// One uploaded sheet. Its listDate places the leads in a year / month / week.
+model LeadBatch {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  companyId     String   @db.Uuid
+  campaignId    String   @db.Uuid
+  name          String   @db.VarChar(120)
+  fileName      String?  @db.VarChar(255)
+  listDate      DateTime @db.Date
+  uploadedById  String?  @db.Uuid
+  totalRows     Int
+  importedRows  Int
+  duplicateRows Int
+  invalidRows   Int
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  campaign Campaign @relation(fields: [campaignId, companyId], references: [id, companyId], onDelete: Cascade)
+  leads    Lead[]
+
+  @@unique([id, companyId])
+  @@index([companyId, campaignId, listDate])
+  @@map("lead_batches")
+}
+
+model Lead {
+  id                 String       @id @default(uuid(7)) @db.Uuid
+  companyId          String       @db.Uuid
+  campaignId         String       @db.Uuid
+  batchId            String?      @db.Uuid
+  stageId            String       @db.Uuid
+  assignedToId       String?      @db.Uuid
+  /// Day of the list the lead belongs to (year / month / week grouping).
+  listDate           DateTime     @db.Date
+  businessName       String?      @db.VarChar(200)
+  contactName        String?      @db.VarChar(160)
+  title              String?      @db.VarChar(120)
+  /// E.164.
+  phone              String       @db.VarChar(20)
+  altPhones          String[]     @default([])
+  email              String?      @db.VarChar(254)
+  website            String?      @db.VarChar(300)
+  address            String?      @db.VarChar(300)
+  city               String?      @db.VarChar(120)
+  /// US state code (e.g. "TX") when known.
+  state              String?      @db.VarChar(40)
+  zip                String?      @db.VarChar(20)
+  /// IANA timezone of the prospect (from the sheet, the state or the campaign).
+  timezone           String       @db.VarChar(64)
+  decisionMakerName  String?      @db.VarChar(160)
+  decisionMakerTitle String?      @db.VarChar(120)
+  decisionMakerEmail String?      @db.VarChar(254)
+  decisionMakerPhone String?      @db.VarChar(20)
+  /// Values of the campaign's custom LeadFields, by key.
+  customFields       Json         @default("{}")
+  doNotContact       Boolean      @default(false)
+  callAttempts       Int          @default(0)
+  lastCalledAt       DateTime?    @db.Timestamptz(3)
+  lastOutcome        CallOutcome?
+  /// Earliest open follow-up (kept in sync by the tasks module).
+  nextFollowUpAt     DateTime?    @db.Timestamptz(3)
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime     @updatedAt @db.Timestamptz(3)
+
+  campaign     Campaign          @relation(fields: [campaignId, companyId], references: [id, companyId], onDelete: Restrict)
+  batch        LeadBatch?        @relation(fields: [batchId, companyId], references: [id, companyId], onDelete: Restrict)
+  stage        PipelineStage     @relation(fields: [stageId, companyId], references: [id, companyId], onDelete: Restrict)
+  assignedTo   User?             @relation("LeadAssignee", fields: [assignedToId, companyId], references: [id, companyId], onDelete: Restrict)
+  stageChanges LeadStageChange[]
+  notes        LeadNote[]
+
+  @@unique([id, companyId])
+  @@index([companyId, campaignId, listDate])
+  @@index([companyId, assignedToId])
+  @@index([companyId, phone])
+  @@index([campaignId, stageId])
+  @@index([batchId])
+  @@map("leads")
+}
+
+model LeadStageChange {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  companyId   String   @db.Uuid
+  leadId      String   @db.Uuid
+  fromStageId String?  @db.Uuid
+  toStageId   String   @db.Uuid
+  changedById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@index([companyId, createdAt])
+  @@map("lead_stage_changes")
+}
+
+model LeadNote {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  companyId String   @db.Uuid
+  leadId    String   @db.Uuid
+  authorId  String?  @db.Uuid
+  body      String   @db.VarChar(5000)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  lead Lead @relation(fields: [leadId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("lead_notes")
 }

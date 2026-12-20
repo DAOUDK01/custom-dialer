@@ -24,7 +24,7 @@ export type UpdateUserPayload = Partial<Omit<CreateUserPayload, "password">>;
 
 const usersKey = ["users"] as const;
 
-export function useUsers(filters: UserFilters) {
+export function useUsers(filters: UserFilters, enabled = true) {
   const params = new URLSearchParams();
   if (filters.role) params.set("role", filters.role);
   if (filters.status) params.set("status", filters.status);
@@ -34,6 +34,7 @@ export function useUsers(filters: UserFilters) {
   return useQuery({
     queryKey: [...usersKey, filters],
     queryFn: () => apiFetch<UserView[]>(`/users${qs ? `?${qs}` : ""}`),
+    enabled,
   });
 }
 
